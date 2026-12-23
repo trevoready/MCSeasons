@@ -1,0 +1,140 @@
+package com.mcseasons.client;
+
+import com.mcseasons.config.SeasonsConfig;
+import com.mcseasons.config.SeasonsConfig.DestructionMode;
+import com.mcseasons.config.SeasonsConfig.WaterMode;
+import com.mcseasons.weather.WeatherController;
+import me.shedaniel.clothconfig2.api.ConfigBuilder;
+import me.shedaniel.clothconfig2.api.ConfigCategory;
+import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+
+import java.util.function.Consumer;
+
+/** Cloth Config screen for every setting in config/mcseasons.json. */
+public final class SeasonsConfigScreen {
+    private SeasonsConfigScreen() {}
+
+    private static Component t(String s) { return Component.literal(s); }
+
+    public static Screen create(Screen parent) {
+        SeasonsConfig c = SeasonsConfig.get();
+        SeasonsConfig d = new SeasonsConfig(); // defaults
+        int[] newDays = {c.daysPerSeason};
+
+        ConfigBuilder b = ConfigBuilder.create().setParentScreen(parent).setTitle(t("MC Seasons"));
+        ConfigEntryBuilder e = b.entryBuilder();
+
+        // --- Seasons & weather ---
+        ConfigCategory time = b.getOrCreateCategory(t("Seasons & Weather"));
+        if (Minecraft.getInstance().getSingleplayerServer() == null && Minecraft.getInstance().level != null) {
+            time.addEntry(e.startTextDescription(Component.literal("You're on a multiplayer server: world settings come from the server's "
+                    + "config. Only the Visuals tab changes anything here.").withStyle(ChatFormatting.YELLOW)).build());
+        }
+        time.addEntry(e.startIntSlider(t("Days per season"), c.daysPerSeason, 1, 60).setDefaultValue(d.daysPerSeason)
+                .setTooltip(t("In-game days in each season. Changing it keeps the current point in the year."))
+                .setSaveConsumer(v -> newDays[0] = v).build());
+        time.addEntry(bool(e, "Seasonal weather", c.controlWeather, d.controlWeather,
+                "Seasons decide when it rains, storms or stays dry.", v -> c.controlWeather = v));
+
+        // --- Snow & ice ---
+        ConfigCategory snow = b.getOrCreateCategory(t("Snow & Ice"));
+        snow.addEntry(e.startEnumSelector(t("Snow destruction"), DestructionMode.class, c.snowDestruction)
+                .setDefaultValue(d.snowDestruction)
+                .setTooltip(t("OFF: snow never breaks blocks."), t("WEAK_BLOCKS: glass and placed leaves break under a full roof load."),
+                        t("FULL_COLLAPSE: roofs fail by material and span, and collapses spread. Most realistic, most CPU."))
+                .setSaveConsumer(v -> c.snowDestruction = v).build());
+        snow.addEntry(bool(e, "Snow builds up", c.snowAccumulation, d.snowAccumulation, "Snow settles in layers.", v -> c.snowAccumulation = v));
+        snow.addEntry(bool(e, "Avalanches", c.avalanches, d.avalanches, "Big slides off natural slopes run downhill.", v -> c.avalanches = v));
+        snow.addEntry(bool(e, "Ice forms from the shore", c.ice, d.ice, "Thin ice that thickens into vanilla ice.", v -> c.ice = v));
+        snow.addEntry(e.startFloatField(t("Snowfall rate"), c.snowRate).setDefaultValue(d.snowRate).setMin(0).setMax(10)
+                .setSaveConsumer(v -> c.snowRate = v).build());
+        snow.addEntry(e.startIntSlider(t("Max snow depth (layers)"), c.maxSnowDepthLayers, 8, 128).setDefaultValue(d.maxSnowDepthLayers)
+                .setTooltip(t("8 layers = 1 block. Wind drifts can reach twice this behind walls."))
+                .setSaveConsumer(v -> c.maxSnowDepthLayers = v).build());
+        snow.addEntry(e.startIntSlider(t("Roof capacity (layers)"), c.roofCapacityLayers, 1, 64).setDefaultValue(d.roofCapacityLayers)
+                .setSaveConsumer(v -> c.roofCapacityLayers = v).build());
+        snow.addEntry(e.startIntSlider(t("Slide difference (layers)"), c.slideDifferenceLayers, 1, 16).setDefaultValue(d.slideDifferenceLayers)
+                .setTooltip(t("A pile this much taller than its neighbour slides onto it."))
+                .setSaveConsumer(v -> c.slideDifferenceLayers = v).build());
+        snow.addEntry(e.startIntSlider(t("Ledge hold (layers)"), c.corniceLayers, 0, 64).setDefaultValue(d.corniceLayers)
+                .setTooltip(t("Snow a flat edge holds before spilling over. Stair roofs always shed."))
+                .setSaveConsumer(v -> c.corniceLayers = v).build());
+        snow.addEntry(e.startIntSlider(t("Avalanche trigger (layers)"), c.avalancheTriggerLayers, 1, 64).setDefaultValue(d.avalancheTriggerLayers)
+                .setSaveConsumer(v -> c.avalancheTriggerLayers = v).build());
+        snow.addEntry(e.startIntSlider(t("Torch melt light level"), c.torchMeltLight, 1, 15).setDefaultValue(d.torchMeltLight)
+                .setSaveConsumer(v -> c.torchMeltLight = v).build());
+
+        // --- Wind & leaves ---
+        ConfigCategory wind = b.getOrCreateCategory(t("Wind & Leaves"));
+        wind.addEntry(bool(e, "Falling leaves", c.leaves, d.leaves, "Autumn leaves fall and pile up.", v -> c.leaves = v));
+        wind.addEntry(bool(e, "Wind drifts", c.windDrifts, d.windDrifts, "Wind moves snow off open ground into drifts behind walls.", v -> c.windDrifts = v));
+        wind.addEntry(e.startFloatField(t("Leaf fall rate"), c.leafRate).setDefaultValue(d.leafRate).setMin(0).setMax(10)
+                .setSaveConsumer(v -> c.leafRate = v).build());
+
+        // --- Water ---
+        ConfigCategory water = b.getOrCreateCategory(t("Water"));
+        water.addEntry(e.startEnumSelector(t("Water simulation"), WaterMode.class, c.waterSimulation).setDefaultValue(d.waterSimulation)
+                .setTooltip(t("OFF, or NEAR_PLAYER: rivers and ponds in loaded chunks rise and fall."),
+                        t("FULL_SIM is planned and currently behaves like NEAR_PLAYER."))
+                .setSaveConsumer(v -> c.waterSimulation = v).build());
+        water.addEntry(e.startIntSlider(t("Max river rise"), c.maxRiverRise, 0, 2).setDefaultValue(d.maxRiverRise)
+                .setSaveConsumer(v -> c.maxRiverRise = v).build());
+        water.addEntry(e.startIntSlider(t("Max river drop"), c.maxRiverDrop, 0, 2).setDefaultValue(d.maxRiverDrop)
+                .setSaveConsumer(v -> c.maxRiverDrop = v).build());
+        water.addEntry(e.startIntField(t("Small pond size"), c.smallPondSize).setDefaultValue(d.smallPondSize).setMin(0).setMax(1000)
+                .setTooltip(t("Water bodies with fewer surface blocks dry up completely in droughts."))
+                .setSaveConsumer(v -> c.smallPondSize = v).build());
+        water.addEntry(e.startIntField(t("Max flood blocks"), c.maxFloodBlocks).setDefaultValue(d.maxFloodBlocks).setMin(0).setMax(100000)
+                .setSaveConsumer(v -> c.maxFloodBlocks = v).build());
+
+        // --- Fire & survival ---
+        ConfigCategory survival = b.getOrCreateCategory(t("Fire & Survival"));
+        survival.addEntry(bool(e, "Wildfires", c.wildfires, d.wildfires, "Dry lightning; fire runs downwind until it reaches water.", v -> c.wildfires = v));
+        survival.addEntry(bool(e, "Blizzard damage", c.blizzardDamage, d.blizzardDamage, "Exposed players freeze in blizzards.", v -> c.blizzardDamage = v));
+        survival.addEntry(e.startFloatField(t("Blizzard hunger multiplier"), c.blizzardHungerMultiplier).setDefaultValue(d.blizzardHungerMultiplier)
+                .setMin(1).setMax(10).setSaveConsumer(v -> c.blizzardHungerMultiplier = v).build());
+        survival.addEntry(bool(e, "Nothing grows in winter", c.winterDormancy, d.winterDormancy, "Crops and saplings pause unless lit like a greenhouse.", v -> c.winterDormancy = v));
+        survival.addEntry(e.startIntSlider(t("Greenhouse light level"), c.greenhouseLight, 0, 15).setDefaultValue(d.greenhouseLight)
+                .setSaveConsumer(v -> c.greenhouseLight = v).build());
+
+        // --- Visuals (client) ---
+        ConfigCategory visuals = b.getOrCreateCategory(t("Visuals"));
+        visuals.addEntry(bool(e, "Seasonal colours", c.seasonalColors, d.seasonalColors, "Leaves turn in autumn, grass yellows in drought.", v -> c.seasonalColors = v));
+        visuals.addEntry(bool(e, "Slanted rain & snow", c.slantedPrecipitation, d.slantedPrecipitation, "Precipitation leans with the wind.", v -> c.slantedPrecipitation = v));
+        visuals.addEntry(bool(e, "Wind particles", c.windParticles, d.windParticles, "Blowing leaves and blowing snow.", v -> c.windParticles = v));
+
+        // --- Performance ---
+        ConfigCategory perf = b.getOrCreateCategory(t("Performance"));
+        perf.addEntry(e.startFloatField(t("Columns per chunk per tick"), c.columnsPerChunkPerTick).setDefaultValue(d.columnsPerChunkPerTick)
+                .setMin(0).setMax(8)
+                .setTooltip(t("How much weather work each loaded chunk does per tick."), t("Higher = faster snow/melt/floods, more CPU."))
+                .setSaveConsumer(v -> c.columnsPerChunkPerTick = v).build());
+        perf.addEntry(e.startIntSlider(t("Wind carries per tick"), c.maxWindCarriesPerTick, 0, 512).setDefaultValue(d.maxWindCarriesPerTick)
+                .setSaveConsumer(v -> c.maxWindCarriesPerTick = v).build());
+
+        b.setSavingRunnable(() -> {
+            MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+            if (newDays[0] != c.daysPerSeason) {
+                if (server != null) {
+                    int dps = newDays[0];
+                    server.execute(() -> WeatherController.setDaysPerSeason(server, dps));
+                } else {
+                    c.daysPerSeason = newDays[0];
+                }
+            }
+            SeasonsConfig.save();
+            if (server != null) server.execute(() -> WeatherController.syncAll(server));
+        });
+        return b.build();
+    }
+
+    private static me.shedaniel.clothconfig2.api.AbstractConfigListEntry<Boolean> bool(ConfigEntryBuilder e, String name, boolean value,
+                                                                                    boolean def, String tip, Consumer<Boolean> save) {
+        return e.startBooleanToggle(t(name), value).setDefaultValue(def).setTooltip(t(tip)).setSaveConsumer(save).build();
+    }
+}

@@ -42,6 +42,7 @@ public final class BlizzardParticles {
                 double x = cam.x + r.nextInt(29) - 14 + r.nextDouble();
                 double y = cam.y + r.nextInt(14) - 3 + r.nextDouble();
                 double z = cam.z + r.nextInt(29) - 14 + r.nextDouble();
+                if (cam.distanceToSqr(x, y, z) < 9) continue; // too close: would fill the screen
                 m.set(x, y, z);
                 if (!level.canSeeSky(m) || !level.getBlockState(m).isAir()) continue;
                 level.addParticle(ModParticles.BLOWING_SNOW, x, y, z, 0, -0.05, 0);

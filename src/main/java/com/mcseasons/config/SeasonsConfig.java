@@ -31,9 +31,11 @@ public class SeasonsConfig {
     public boolean controlWeather = true;
 
     // --- Performance ---
+    /** Random columns each ticking chunk simulates per tick (fractions allowed). Higher = faster weather, more CPU. */
+    public float columnsPerChunkPerTick = 0.3f;
+    /** Radius used by /seasons simulate and /seasons snowstats. */
     public int simulationRadius = 48;
-    public int columnsPerPlayerPerTick = 24;
-    public int maxWindCarriesPerTick = 48;
+    public int maxWindCarriesPerTick = 64;
 
     // --- Realism / destruction ---
     /** OFF: snow never breaks blocks. WEAK_BLOCKS: glass and placed leaves break. FULL_COLLAPSE: roofs fail by span and material. */

@@ -53,6 +53,7 @@ public final class SeasonsCommand {
                 .then(Commands.literal("simulate").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("columns", IntegerArgumentType.integer(1, 2_000_000))
                                 .executes(SeasonsCommand::simulate)))
+                .then(Commands.literal("snowstats").requires(s -> s.hasPermission(2)).executes(SeasonsCommand::snowStats))
                 .then(Commands.literal("config").requires(s -> s.hasPermission(2))
                         .executes(SeasonsCommand::listConfig)
                         .then(Commands.argument("key", StringArgumentType.word())
@@ -170,6 +171,35 @@ public final class SeasonsCommand {
         return 1;
     }
 
+    /** Snow cover report around the source: depth spread and how many columns stick up like pillars. */
+    private static int snowStats(CommandContext<CommandSourceStack> c) {
+        ServerLevel level = c.getSource().getServer().overworld();
+        int cx = Mth.floor(c.getSource().getPosition().x), cz = Mth.floor(c.getSource().getPosition().z);
+        int r = SeasonsConfig.get().simulationRadius;
+        int cols = 0, snowy = 0, maxDepth = 0, pillars = 0;
+        long total = 0;
+        String maxAt = "";
+        for (int x = cx - r; x <= cx + r; x++) {
+            for (int z = cz - r; z <= cz + r; z++) {
+                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                com.mcseasons.world.SnowColumn col = com.mcseasons.world.SnowColumn.of(level, x, z);
+                cols++;
+                if (col.depth() == 0) continue;
+                snowy++;
+                total += col.depth();
+                if (col.depth() > maxDepth) { maxDepth = col.depth(); maxAt = x + " " + col.surfaceBlockY() + " " + z; }
+                int highest = Integer.MIN_VALUE;
+                for (Direction d : Direction.Plane.HORIZONTAL) {
+                    highest = Math.max(highest, com.mcseasons.world.SnowColumn.of(level, x + d.getStepX(), z + d.getStepZ()).surface());
+                }
+                if (col.surface() - highest >= 16) pillars++;
+            }
+        }
+        say(c, String.format(Locale.ROOT, "%d columns, %d snowy, avg depth %.1f layers, max %d at %s, %d snow spikes (2+ blocks above all neighbours)",
+                cols, snowy, snowy == 0 ? 0 : (double) total / snowy, maxDepth, maxAt, pillars));
+        return 1;
+    }
+
     private static int listConfig(CommandContext<CommandSourceStack> c) {
         say(c, "Settings: " + String.join(", ", SeasonsConfig.keys()));
         return 1;
@@ -190,16 +220,11 @@ public final class SeasonsCommand {
         String key = StringArgumentType.getString(c, "key");
         String value = StringArgumentType.getString(c, "value");
         try {
-            double progress = SeasonClock.yearProgress();
-            SeasonsConfig.setValue(key, value);
             if (key.equals("daysPerSeason")) {
                 // Keep the same point in the year rather than jumping to another season.
-                int dps = Math.max(1, SeasonsConfig.get().daysPerSeason);
-                SeasonState st = SeasonState.get(c.getSource().getServer());
-                st.dayOffset = (int) Math.round(progress * 4 * dps - SeasonClock.dayTime / 24000.0);
-                st.setDirty();
-                SeasonClock.dayOffset = st.dayOffset;
-                SeasonClock.daysPerSeason = dps;
+                WeatherController.setDaysPerSeason(c.getSource().getServer(), Integer.parseInt(value));
+            } else {
+                SeasonsConfig.setValue(key, value);
             }
             say(c, key + " = " + SeasonsConfig.getValue(key));
             WeatherController.syncAll(c.getSource().getServer());

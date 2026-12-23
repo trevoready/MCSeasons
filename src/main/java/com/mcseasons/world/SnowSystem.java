@@ -42,8 +42,8 @@ public final class SnowSystem {
             }
             if (!cold) {
                 boolean sun = SunUtil.isSunlit(level, at);
-                float chance = sun ? 0.35f : (level.isDay() ? 0.025f : 0.008f);
-                if (level.isRaining()) chance += 0.1f;
+                float chance = sun ? 0.6f : (level.isDay() ? 0.04f : 0.012f);
+                if (level.isRaining()) chance += 0.15f;
                 if (r.nextFloat() < chance) melt(level, c, sun && r.nextInt(3) == 0 ? 2 : 1, r);
                 return;
             }
@@ -60,7 +60,7 @@ public final class SnowSystem {
 
         boolean snowing = level.isRaining() && cold && biome.hasPrecipitation() && level.canSeeSky(at);
         if (snowing && !torchy && cfg.snowAccumulation) {
-            float chance = 0.15f * cfg.snowRate * (WeatherController.isBlizzard(level) ? 3f : 1f);
+            float chance = 0.3f * cfg.snowRate * (WeatherController.isBlizzard(level) ? 3f : 1f);
             if (r.nextFloat() >= chance) return;
             if (cfg.windDrifts && wind > 0.35f && r.nextFloat() < wind * 0.6f && WindTransport.budget()) {
                 WindTransport.carry(level, x, z, WindTransport.Kind.SNOW, r);
@@ -129,14 +129,18 @@ public final class SnowSystem {
             SnowColumn n = SnowColumn.of(level, nx, nz);
             int diff = c.surface() - n.surface();
             int drop = c.baseY() - n.baseY();
+            // Snow only ever moves downhill: the neighbour's surface must be lower.
+            if (diff < cfg.slideDifferenceLayers) continue;
             int amt = 0;
             if (drop <= 0) {
-                if (diff >= cfg.slideDifferenceLayers) amt = Math.max(1, diff / 2);
+                amt = diff / 2;
             } else if (steep) {
                 amt = c.depth();
             } else if (c.depth() > cfg.corniceLayers) {
                 amt = c.depth() - cfg.corniceLayers;
             }
+            // Never move more than half the difference, or the piles would just swap heights.
+            amt = Math.min(amt, Math.max(1, diff / 2));
             amt = Math.min(amt, Math.min(c.depth(), 8));
             if (amt > bestAmt) {
                 bestAmt = amt;

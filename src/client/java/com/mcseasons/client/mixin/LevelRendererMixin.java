@@ -3,8 +3,10 @@ package com.mcseasons.client.mixin;
 import com.mcseasons.client.ClientWind;
 import com.mcseasons.config.SeasonsConfig;
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -29,8 +31,11 @@ public abstract class LevelRendererMixin {
     private void mcseasons$slantStart(LightTexture light, float partialTick, double camX, double camY, double camZ, CallbackInfo ci) {
         mcseasons$pushed = false;
         if (!SeasonsConfig.get().slantedPrecipitation) return;
-        float kx = -ClientWind.x * SLANT;
-        float kz = -ClientWind.z * SLANT;
+        // Looking up (xRot -90) the tilted sheets show face-on as slabs, so fade the slant out.
+        float pitch = Minecraft.getInstance().gameRenderer.getMainCamera().getXRot();
+        float lookFade = Mth.clamp((pitch + 55f) / 35f, 0f, 1f);
+        float kx = -ClientWind.x * SLANT * lookFade;
+        float kz = -ClientWind.z * SLANT * lookFade;
         float mag = (float) Math.sqrt(kx * kx + kz * kz);
         if (mag < 0.03f) return;
         if (mag > MAX_SHEAR) {

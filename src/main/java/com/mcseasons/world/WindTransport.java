@@ -12,7 +12,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * Carries a parcel of snow or leaves downwind. Parcels drop in wind shadows: the calm
@@ -32,18 +31,28 @@ public final class WindTransport {
         return carriesThisTick++ < SeasonsConfig.get().maxWindCarriesPerTick;
     }
 
+    /** Height of the real obstacle in a column: terrain and walls. Snow and leaves don't count. */
     private static int groundY(ServerLevel level, int x, int z) {
-        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        return SnowColumn.obstacleTop(level, x, z);
     }
 
-    /** Height of the tallest obstacle up to 4 blocks upwind. */
+    /**
+     * Height of the tallest wall-like obstacle up to 4 blocks upwind. An obstacle only shelters
+     * as high as it also reaches sideways (across the wind), so a lone tree trunk or post
+     * doesn't grow a tower-high drift behind it.
+     */
     static int shelterTop(ServerLevel level, int x, int z, double dx, double dz) {
         int best = Integer.MIN_VALUE;
+        int sideX = (int) Math.round(-dz), sideZ = (int) Math.round(dx);
+        if (sideX == 0 && sideZ == 0) sideX = 1;
         for (int k = 1; k <= 4; k++) {
             int ux = Mth.floor(x + 0.5 - dx * k);
             int uz = Mth.floor(z + 0.5 - dz * k);
             if (!level.hasChunk(ux >> 4, uz >> 4)) continue;
-            best = Math.max(best, groundY(level, ux, uz));
+            int h = groundY(level, ux, uz);
+            if (h <= best) continue;
+            int side = Math.max(groundY(level, ux + sideX, uz + sideZ), groundY(level, ux - sideX, uz - sideZ));
+            best = Math.max(best, Math.min(h, side));
         }
         return best;
     }

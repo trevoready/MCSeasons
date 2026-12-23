@@ -10,7 +10,8 @@
   "environment": "*",
   "entrypoints": {
     "main": ["com.mcseasons.SeasonsMod"],
-    "client": ["com.mcseasons.client.SeasonsClient"]
+    "client": ["com.mcseasons.client.SeasonsClient"],
+    "modmenu": ["com.mcseasons.client.ModMenuIntegration"]
   },
   "mixins": [
     "mcseasons.mixins.json",
@@ -21,5 +22,9 @@
     "minecraft": "~1.21.1",
     "java": ">=21",
     "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*",
+    "cloth-config": "*"
   }
 }

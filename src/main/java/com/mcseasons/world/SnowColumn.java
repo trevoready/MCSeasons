@@ -62,6 +62,15 @@ public record SnowColumn(int x, int z, int topSnowY, int depth, BlockPos support
         return new SnowColumn(x, z, top, depth, new BlockPos(x, y, z), y + 1);
     }
 
+    /** Top of the solid obstacle in a column, ignoring leaves and any snow lying on it. */
+    public static int obstacleTop(ServerLevel level, int x, int z) {
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+        int minY = level.getMinBuildHeight();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
+        while (y > minY && isSnow(level.getBlockState(m))) m.setY(--y);
+        return y + 1;
+    }
+
     /** Adds one snow layer on top. Returns false if snow can't sit here. */
     public boolean addLayer(ServerLevel level) {
         if (topSnowY >= 0) {

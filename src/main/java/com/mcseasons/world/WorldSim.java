@@ -3,34 +3,46 @@ package com.mcseasons.world;
 import com.mcseasons.config.SeasonsConfig;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
- * Each tick, samples random columns around every player in the overworld and lets each
- * system act on them. The work per tick is fixed, so cost scales with players, not world size.
+ * Weather acts on every ticking chunk of the overworld (the same chunks vanilla random-ticks),
+ * a few random columns per chunk per tick. Cost scales with loaded area, tunable with
+ * {@code columnsPerChunkPerTick}.
  */
 public final class WorldSim {
     private WorldSim() {}
 
-    public static void tick(MinecraftServer server) {
-        ServerLevel level = server.overworld();
+    /** Called from ServerLevel.tickChunk for every ticking chunk. */
+    public static void tickChunk(ServerLevel level, LevelChunk chunk) {
+        if (level.dimension() != Level.OVERWORLD) return;
         SeasonsConfig cfg = SeasonsConfig.get();
         RandomSource r = level.random;
-        WindTransport.resetBudget();
-        int radius = Math.max(8, cfg.simulationRadius);
-        for (ServerPlayer p : level.players()) {
-            int px = p.getBlockX(), pz = p.getBlockZ();
-            for (int i = 0; i < cfg.columnsPerPlayerPerTick; i++) {
-                int x = px + r.nextInt(radius * 2 + 1) - radius;
-                int z = pz + r.nextInt(radius * 2 + 1) - radius;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
-                WaterSystem.process(level, x, z, r);
-                SnowSystem.process(level, x, z, r);
-                if (cfg.leaves) LeafSystem.process(level, x, z, r);
-            }
+        float rate = cfg.columnsPerChunkPerTick;
+        int n = (int) rate + (r.nextFloat() < rate - (int) rate ? 1 : 0);
+        if (n == 0) return;
+        ChunkPos cp = chunk.getPos();
+        for (int i = 0; i < n; i++) {
+            processColumn(level, cp.getMinBlockX() + r.nextInt(16), cp.getMinBlockZ() + r.nextInt(16), r, cfg);
         }
-        stepGlobal(level);
+    }
+
+    static void processColumn(ServerLevel level, int x, int z, RandomSource r, SeasonsConfig cfg) {
+        WaterSystem.process(level, x, z, r);
+        SnowSystem.process(level, x, z, r);
+        if (cfg.leaves) LeafSystem.process(level, x, z, r);
+    }
+
+    /** Once per server tick, after all chunks have ticked. */
+    public static void tick(MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        StructureLoad.tickPending();
+        AvalancheManager.tick(level.getGameTime());
+        PlayerClimate.tick(level);
+        WindTransport.resetBudget();
     }
 
     /** Runs a burst of column updates around a point: fast-forwards weather effects for testing. */
@@ -43,17 +55,9 @@ public final class WorldSim {
             int x = cx + r.nextInt(radius * 2 + 1) - radius;
             int z = cz + r.nextInt(radius * 2 + 1) - radius;
             if (!level.hasChunk(x >> 4, z >> 4)) continue;
-            WaterSystem.process(level, x, z, r);
-            SnowSystem.process(level, x, z, r);
-            if (cfg.leaves) LeafSystem.process(level, x, z, r);
+            processColumn(level, x, z, r, cfg);
             done++;
         }
         return done;
-    }
-
-    private static void stepGlobal(ServerLevel level) {
-        StructureLoad.tickPending();
-        AvalancheManager.tick(level.getGameTime());
-        PlayerClimate.tick(level);
     }
 }

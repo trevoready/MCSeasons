@@ -151,6 +151,20 @@ public final class WeatherController {
                 SeasonClock.windX, SeasonClock.windZ, SeasonClock.storm);
     }
 
+    /** Changes season length while keeping the same point in the year. Server thread only. */
+    public static void setDaysPerSeason(MinecraftServer server, int dps) {
+        dps = Math.max(1, dps);
+        double progress = SeasonClock.yearProgress();
+        SeasonsConfig.get().daysPerSeason = dps;
+        SeasonsConfig.save();
+        SeasonState st = SeasonState.get(server);
+        st.dayOffset = (int) Math.round(progress * 4 * dps - SeasonClock.dayTime / 24000.0);
+        st.setDirty();
+        SeasonClock.dayOffset = st.dayOffset;
+        SeasonClock.daysPerSeason = dps;
+        syncAll(server);
+    }
+
     /** -N..+N blocks the rivers should sit relative to normal. */
     public static int riverTarget() {
         SeasonsConfig cfg = SeasonsConfig.get();

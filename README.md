@@ -36,14 +36,16 @@ Storms of any season push players around in the open and can strip leaves off tr
 - Leaf particles blow off trees (heavily in autumn and in storms, a little in any strong wind), tumble along the ground, and gusts lift leaves out of leaf piles. They take their colour from the foliage tint, so they match the trees.
 - Blizzards fill the air with snow streaking sideways in the wind. In any strong cold wind, snow skims off exposed snow cover in low hops (ground drift).
 
-## Settings (`config/mcseasons.json` or `/seasons config <key> <value>`)
+## Settings
+Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https://modrinth.com/mod/modmenu) and [Cloth Config](https://modrinth.com/mod/cloth-config), both optional), with `/seasons config <key> <value>`, or by editing `config/mcseasons.json`. On a multiplayer server, world settings come from the server's config; only the Visuals settings apply on your own machine.
+
 
 | Key | Default | Meaning |
 |---|---|---|
 | `daysPerSeason` | 8 | In-game days per season (changing it keeps you at the same point in the year) |
 | `snowDestruction` | `WEAK_BLOCKS` | `OFF` = never breaks blocks · `WEAK_BLOCKS` = glass and placed leaves break at a full roof load · `FULL_COLLAPSE` = roofs fail based on material and distance to a wall or pillar, and collapses spread |
 | `waterSimulation` | `NEAR_PLAYER` | `OFF` · `NEAR_PLAYER` · `FULL_SIM` (planned, currently behaves like `NEAR_PLAYER`) |
-| `simulationRadius` / `columnsPerPlayerPerTick` | 48 / 24 | Performance: how far from each player, and how much work per tick |
+| `columnsPerChunkPerTick` | 0.3 | Performance: weather work per loaded chunk per tick. Higher means faster snow, melt and floods, and more CPU |
 | `roofCapacityLayers` | 8 | Layers a flat roof holds before breaking |
 | `slideDifferenceLayers` | 2 | How much taller a pile must be than its neighbour before it slides |
 | `slantedPrecipitation`, `windParticles` | true | Client visuals: rain and snow slant, blowing leaves and blowing snow |
@@ -59,6 +61,7 @@ Storms of any season push players around in the open and can strip leaves off tr
 - `/seasons water <-1..1>`: force a drought or a flood
 - `/seasons avalanche <layers>`: release one in front of you
 - `/seasons simulate <columns>`: fast-forward the world simulation around you
+- `/seasons snowstats`: snow depth report around you (average and deepest columns, spikes)
 
 ## Building
 Gradle needs **JDK 25** to run (Loom 1.20). The mod itself targets Java 21.
@@ -69,6 +72,6 @@ gradlew runClient    # dev client
 ```
 
 ## How it works
-Every tick the server samples random columns around each player (`WorldSim`), so the cost scales with the number of players, not the size of the world.
+Weather acts on every ticking chunk in the overworld, the same chunks vanilla random-ticks (`ServerLevelMixin` → `WorldSim`), a few random columns per chunk per tick. The cost scales with the loaded area and is set by `columnsPerChunkPerTick`.
 Every water change it makes is recorded in world data (`SeasonState.flooded` / `dried`), so floods recede and droughts end cleanly.
 Biome temperature is shifted by season (`BiomeMixin`), which makes vanilla snowfall and rain follow the seasons too.
