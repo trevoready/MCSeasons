@@ -112,8 +112,9 @@ public final class SnowSystem {
      * Avalanche rule: a pile {@code slideDifferenceLayers} taller than its neighbour slides onto it.
      * Over an edge, flat roofs and ledges hold a cornice; steep (stair) roofs dump everything.
      */
-    public static void trySlide(ServerLevel level, SnowColumn c, RandomSource r, int depth) {
-        if (c.depth() <= 0 || depth > 3) return;
+    /** Returns how many layers moved. */
+    public static int trySlide(ServerLevel level, SnowColumn c, RandomSource r, int depth) {
+        if (c.depth() <= 0 || depth > 3) return 0;
         SeasonsConfig cfg = SeasonsConfig.get();
         BlockState support = level.getBlockState(c.support());
         boolean steep = support.getBlock() instanceof StairBlock;
@@ -148,10 +149,10 @@ public final class SnowSystem {
                 bestN = n;
             }
         }
-        if (best == null) return;
+        if (best == null) return 0;
 
         int removed = c.removeLayers(level, bestAmt);
-        if (removed <= 0) return;
+        if (removed <= 0) return 0;
         int landed = SnowColumn.addLayers(level, bestN.x(), bestN.z(), removed);
         if (landed < removed) {
             // Couldn't land (fence, water...): put the rest back.
@@ -163,12 +164,13 @@ public final class SnowSystem {
                 level.playSound(null, bestN.support(), SoundEvents.SNOW_BREAK, SoundSource.BLOCKS, 1.2f, 0.7f);
             } else if (landed >= cfg.avalancheTriggerLayers && support.is(SeasonTags.AVALANCHE_TERRAIN) && cfg.avalanches) {
                 AvalancheManager.start(level, bestN.x(), bestN.z(), landed, best);
-                return;
+                return landed;
             }
         }
         // Small cascades: the pile we landed on may now be too tall as well.
         SnowColumn after = SnowColumn.of(level, bestN.x(), bestN.z());
         StructureLoad.check(level, after);
-        if (depth < 3) trySlide(level, after, r, depth + 1);
+        if (depth < 3) landed += trySlide(level, after, r, depth + 1);
+        return landed;
     }
 }

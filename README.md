@@ -16,6 +16,8 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - Steep (stair) roofs shed their snow over the edge. Flat roofs and ledges hold up to `corniceLayers` first.
 - Wind strips snow off open ground and builds drifts in the lee of walls, up to the height of the wall.
 - Blizzards freeze exposed players (frost overlay plus heart damage) and double hunger. Leather armour or a nearby fire, lit campfire, furnace or lava protects you.
+- The snowpack reacts: dig into a drift, blow it up, or remove the block holding it, and the taller snow around the gap slumps in over a few seconds.
+- Disturbances can set off avalanches: a snowball hit, landing hard on snow, or an explosion's shockwave (which reaches about 3× the blast radius). Deep snow on a natural slope can break loose when shaken. Deeper snow, steeper slopes and harder hits make it more likely.
 - Torches (block light ≥ `torchMeltLight`) melt snow and stop it settling, so a line of torches keeps a path clear.
 - Still water freezes from the shore inward as **Thin Ice**, which thickens over time into vanilla ice (a boat highway). Sprinting on young thin ice cracks it.
 - Avalanche rule: snow that is `slideDifferenceLayers` taller than a neighbouring pile slides onto it. Large spills off natural slopes become avalanches, which run downhill, pick up snow, knock entities around, smash plants (and weak blocks, depending on the setting) and **stop at trees**.

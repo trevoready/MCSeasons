@@ -31,16 +31,21 @@ public final class WorldSim {
     }
 
     static void processColumn(ServerLevel level, int x, int z, RandomSource r, SeasonsConfig cfg) {
-        WaterSystem.process(level, x, z, r);
-        SnowSystem.process(level, x, z, r);
-        if (cfg.leaves) LeafSystem.process(level, x, z, r);
+        SnowReactor.runInternal(() -> {
+            WaterSystem.process(level, x, z, r);
+            SnowSystem.process(level, x, z, r);
+            if (cfg.leaves) LeafSystem.process(level, x, z, r);
+        });
     }
 
     /** Once per server tick, after all chunks have ticked. */
     public static void tick(MinecraftServer server) {
         ServerLevel level = server.overworld();
-        StructureLoad.tickPending();
-        AvalancheManager.tick(level.getGameTime());
+        SnowReactor.runInternal(() -> {
+            StructureLoad.tickPending();
+            AvalancheManager.tick(level.getGameTime());
+        });
+        SnowReactor.tick(level.getGameTime());
         PlayerClimate.tick(level);
         WindTransport.resetBudget();
     }

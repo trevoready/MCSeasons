@@ -4,11 +4,15 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "BiomeMixin",
+    "BlockFallOnMixin",
     "BlockStateBaseMixin",
+    "ExplosionMixin",
     "FireBlockMixin",
+    "LevelChunkMixin",
     "PlayerMixin",
     "SaplingBlockMixin",
-    "ServerLevelMixin"
+    "ServerLevelMixin",
+    "SnowballMixin"
   ],
   "injectors": {
     "defaultRequire": 1

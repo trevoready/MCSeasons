@@ -40,6 +40,7 @@ public class SeasonsMod implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             AvalancheManager.clear();
             StructureLoad.clear();
+            com.mcseasons.world.SnowReactor.clear();
             PlayerClimate.clear();
         });
         LOGGER.info("MC Seasons loaded");
