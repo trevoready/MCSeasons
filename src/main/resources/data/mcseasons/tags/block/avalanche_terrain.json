@@ -1,0 +1,14 @@
+{
+  "values": [
+    "#minecraft:base_stone_overworld",
+    "#minecraft:dirt",
+    "minecraft:snow_block",
+    "minecraft:powder_snow",
+    "minecraft:gravel",
+    "minecraft:packed_ice",
+    "minecraft:calcite",
+    "#minecraft:terracotta",
+    "minecraft:sand",
+    "minecraft:coarse_dirt"
+  ]
+}

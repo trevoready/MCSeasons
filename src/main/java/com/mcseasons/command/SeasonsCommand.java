@@ -1,0 +1,212 @@
+package com.mcseasons.command;
+
+import com.mcseasons.config.SeasonsConfig;
+import com.mcseasons.season.Season;
+import com.mcseasons.season.SeasonClock;
+import com.mcseasons.season.SeasonState;
+import com.mcseasons.weather.WeatherController;
+import com.mcseasons.world.AvalancheManager;
+import com.mcseasons.world.WorldSim;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.FloatArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+
+import java.util.Arrays;
+import java.util.Locale;
+
+public final class SeasonsCommand {
+    private SeasonsCommand() {}
+
+    public static void register(CommandDispatcher<CommandSourceStack> d) {
+        d.register(Commands.literal("seasons")
+                .then(Commands.literal("info").executes(SeasonsCommand::info))
+                .then(Commands.literal("set").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("season", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(
+                                        Arrays.stream(Season.values()).map(s -> s.name().toLowerCase(Locale.ROOT)), b))
+                                .executes(SeasonsCommand::setSeason)))
+                .then(Commands.literal("storm").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("intensity", FloatArgumentType.floatArg(0, 1))
+                                .executes(SeasonsCommand::storm)))
+                .then(Commands.literal("clear").requires(s -> s.hasPermission(2)).executes(SeasonsCommand::clear))
+                .then(Commands.literal("drystorm").requires(s -> s.hasPermission(2)).executes(SeasonsCommand::dryStorm))
+                .then(Commands.literal("wind").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("degrees", FloatArgumentType.floatArg())
+                                .then(Commands.argument("strength", FloatArgumentType.floatArg(0, 2))
+                                        .executes(SeasonsCommand::wind))))
+                .then(Commands.literal("water").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("balance", FloatArgumentType.floatArg(-1, 1))
+                                .executes(SeasonsCommand::water)))
+                .then(Commands.literal("avalanche").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("layers", IntegerArgumentType.integer(1, 200))
+                                .executes(SeasonsCommand::avalanche)))
+                .then(Commands.literal("simulate").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("columns", IntegerArgumentType.integer(1, 2_000_000))
+                                .executes(SeasonsCommand::simulate)))
+                .then(Commands.literal("config").requires(s -> s.hasPermission(2))
+                        .executes(SeasonsCommand::listConfig)
+                        .then(Commands.argument("key", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(SeasonsConfig.keys(), b))
+                                .executes(SeasonsCommand::getConfig)
+                                .then(Commands.argument("value", StringArgumentType.word())
+                                        .executes(SeasonsCommand::setConfig))))
+        );
+    }
+
+    private static void say(CommandContext<CommandSourceStack> c, String msg) {
+        c.getSource().sendSuccess(() -> Component.literal(msg), false);
+    }
+
+    private static int info(CommandContext<CommandSourceStack> c) {
+        SeasonState st = SeasonState.get(c.getSource().getServer());
+        double day = SeasonClock.seasonProgress() * SeasonClock.daysPerSeason;
+        float windDeg = (float) Math.toDegrees(st.windAngle) % 360f;
+        say(c, String.format(Locale.ROOT, "§6%s§r, day %.1f of %d  (temp offset %+.2f)",
+                SeasonClock.season().displayName, day + 1, SeasonClock.daysPerSeason, SeasonClock.temperatureOffset()));
+        say(c, String.format(Locale.ROOT, "Water balance %+.2f (rivers %+d), %.1f days since rain",
+                st.waterBalance, WeatherController.riverTarget(), st.daysSinceRain));
+        say(c, String.format(Locale.ROOT, "Wind %.2f toward %.0f°, storm %.2f%s, avalanches %d",
+                st.windStrength, windDeg < 0 ? windDeg + 360 : windDeg, st.storm,
+                st.dryStormTicks > 0 ? " (dry storm)" : "", AvalancheManager.activeCount()));
+        say(c, "Flooded blocks " + st.flooded.size() + ", dried blocks " + st.dried.size());
+        return 1;
+    }
+
+    private static int setSeason(CommandContext<CommandSourceStack> c) {
+        Season target;
+        try {
+            target = Season.valueOf(StringArgumentType.getString(c, "season").toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            c.getSource().sendFailure(Component.literal("Unknown season"));
+            return 0;
+        }
+        SeasonState st = SeasonState.get(c.getSource().getServer());
+        long day = SeasonClock.dayTime / 24000L;
+        int dps = SeasonClock.daysPerSeason;
+        // Choose an offset so today is the first day of the target season.
+        int wanted = target.ordinal() * dps;
+        st.dayOffset = (int) Math.floorMod(wanted - day, 4L * dps);
+        st.setDirty();
+        SeasonClock.dayOffset = st.dayOffset;
+        WeatherController.syncAll(c.getSource().getServer());
+        say(c, "Season set to " + target.displayName);
+        return 1;
+    }
+
+    private static int storm(CommandContext<CommandSourceStack> c) {
+        float i = FloatArgumentType.getFloat(c, "intensity");
+        ServerLevel level = c.getSource().getServer().overworld();
+        SeasonState st = SeasonState.get(c.getSource().getServer());
+        st.stormPeak = i;
+        st.storm = i;
+        st.weatherTimer = 12000;
+        level.setWeatherParameters(0, 12000, true, i > 0.5f);
+        say(c, "Storm started at intensity " + i);
+        return 1;
+    }
+
+    private static int clear(CommandContext<CommandSourceStack> c) {
+        SeasonState st = SeasonState.get(c.getSource().getServer());
+        st.storm = 0;
+        st.dryStormTicks = 0;
+        st.weatherTimer = 12000;
+        c.getSource().getServer().overworld().setWeatherParameters(12000, 0, false, false);
+        say(c, "Weather cleared");
+        return 1;
+    }
+
+    private static int dryStorm(CommandContext<CommandSourceStack> c) {
+        SeasonState st = SeasonState.get(c.getSource().getServer());
+        st.dryStormTicks = 6000;
+        say(c, "Dry thunderstorm started (wind + lightning, no rain)");
+        return 1;
+    }
+
+    private static int wind(CommandContext<CommandSourceStack> c) {
+        SeasonState st = SeasonState.get(c.getSource().getServer());
+        st.windAngle = (float) Math.toRadians(FloatArgumentType.getFloat(c, "degrees"));
+        st.windStrength = FloatArgumentType.getFloat(c, "strength");
+        st.windOverrideTicks = 6000;
+        say(c, "Wind set for 5 minutes (0° = east, 90° = south)");
+        return 1;
+    }
+
+    private static int water(CommandContext<CommandSourceStack> c) {
+        SeasonState st = SeasonState.get(c.getSource().getServer());
+        st.waterBalance = FloatArgumentType.getFloat(c, "balance");
+        st.setDirty();
+        say(c, "Water balance set to " + st.waterBalance);
+        return 1;
+    }
+
+    private static int avalanche(CommandContext<CommandSourceStack> c) {
+        ServerPlayer p = c.getSource().getPlayer();
+        if (p == null) return 0;
+        Direction dir = p.getDirection();
+        int layers = IntegerArgumentType.getInteger(c, "layers");
+        int x = Mth.floor(p.getX()) + dir.getStepX() * 2, z = Mth.floor(p.getZ()) + dir.getStepZ() * 2;
+        AvalancheManager.start(c.getSource().getServer().overworld(), x, z, layers, dir);
+        say(c, "Avalanche released toward " + dir.getName());
+        return 1;
+    }
+
+    private static int simulate(CommandContext<CommandSourceStack> c) {
+        ServerLevel level = c.getSource().getServer().overworld();
+        int columns = IntegerArgumentType.getInteger(c, "columns");
+        int x = Mth.floor(c.getSource().getPosition().x), z = Mth.floor(c.getSource().getPosition().z);
+        long t0 = System.nanoTime();
+        int done = WorldSim.simulateAt(level, x, z, SeasonsConfig.get().simulationRadius, columns);
+        say(c, String.format(Locale.ROOT, "Simulated %d columns around %d %d in %.0f ms", done, x, z, (System.nanoTime() - t0) / 1e6));
+        return 1;
+    }
+
+    private static int listConfig(CommandContext<CommandSourceStack> c) {
+        say(c, "Settings: " + String.join(", ", SeasonsConfig.keys()));
+        return 1;
+    }
+
+    private static int getConfig(CommandContext<CommandSourceStack> c) {
+        String key = StringArgumentType.getString(c, "key");
+        try {
+            say(c, key + " = " + SeasonsConfig.getValue(key));
+            return 1;
+        } catch (Exception e) {
+            c.getSource().sendFailure(Component.literal("Unknown setting " + key));
+            return 0;
+        }
+    }
+
+    private static int setConfig(CommandContext<CommandSourceStack> c) {
+        String key = StringArgumentType.getString(c, "key");
+        String value = StringArgumentType.getString(c, "value");
+        try {
+            double progress = SeasonClock.yearProgress();
+            SeasonsConfig.setValue(key, value);
+            if (key.equals("daysPerSeason")) {
+                // Keep the same point in the year rather than jumping to another season.
+                int dps = Math.max(1, SeasonsConfig.get().daysPerSeason);
+                SeasonState st = SeasonState.get(c.getSource().getServer());
+                st.dayOffset = (int) Math.round(progress * 4 * dps - SeasonClock.dayTime / 24000.0);
+                st.setDirty();
+                SeasonClock.dayOffset = st.dayOffset;
+                SeasonClock.daysPerSeason = dps;
+            }
+            say(c, key + " = " + SeasonsConfig.getValue(key));
+            WeatherController.syncAll(c.getSource().getServer());
+            return 1;
+        } catch (Exception e) {
+            c.getSource().sendFailure(Component.literal("Couldn't set " + key + " to " + value));
+            return 0;
+        }
+    }
+}

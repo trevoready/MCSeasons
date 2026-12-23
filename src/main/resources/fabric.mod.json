@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "mcseasons",
+  "version": "${version}",
+  "name": "MC Seasons",
+  "description": "Seasons with real weather: wind-blown leaves, snow load, avalanches, floods, droughts, ice and wildfires.",
+  "authors": ["trevor"],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/mcseasons/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.mcseasons.SeasonsMod"],
+    "client": ["com.mcseasons.client.SeasonsClient"]
+  },
+  "mixins": [
+    "mcseasons.mixins.json",
+    { "config": "mcseasons.client.mixins.json", "environment": "client" }
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

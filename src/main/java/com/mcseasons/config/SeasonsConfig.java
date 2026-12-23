@@ -1,0 +1,142 @@
+package com.mcseasons.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.mcseasons.SeasonsMod;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.Reader;
+import java.io.Writer;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * All player-facing settings. Stored in config/mcseasons.json and editable in game
+ * with /seasons config <key> <value>.
+ */
+public class SeasonsConfig {
+    public enum DestructionMode { OFF, WEAK_BLOCKS, FULL_COLLAPSE }
+    public enum WaterMode { OFF, NEAR_PLAYER, FULL_SIM }
+
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve("mcseasons.json");
+    private static SeasonsConfig instance = new SeasonsConfig();
+
+    // --- Time ---
+    public int daysPerSeason = 8;
+    public boolean controlWeather = true;
+
+    // --- Performance ---
+    public int simulationRadius = 48;
+    public int columnsPerPlayerPerTick = 24;
+    public int maxWindCarriesPerTick = 48;
+
+    // --- Realism / destruction ---
+    /** OFF: snow never breaks blocks. WEAK_BLOCKS: glass and placed leaves break. FULL_COLLAPSE: roofs fail by span and material. */
+    public DestructionMode snowDestruction = DestructionMode.WEAK_BLOCKS;
+    /** OFF, NEAR_PLAYER (rivers/ponds around players), FULL_SIM (planned; currently behaves like NEAR_PLAYER). */
+    public WaterMode waterSimulation = WaterMode.NEAR_PLAYER;
+
+    // --- Feature toggles ---
+    public boolean leaves = true;
+    public boolean snowAccumulation = true;
+    public boolean windDrifts = true;
+    public boolean avalanches = true;
+    public boolean ice = true;
+    public boolean wildfires = true;
+    public boolean blizzardDamage = true;
+    public boolean winterDormancy = true;
+    public boolean seasonalColors = true;
+
+    // --- Snow ---
+    public float snowRate = 1.0f;
+    public int maxSnowDepthLayers = 32;
+    /** Layers a flat roof holds before it breaks. */
+    public int roofCapacityLayers = 8;
+    /** A pile this many layers taller than its neighbour slides. */
+    public int slideDifferenceLayers = 2;
+    /** Layers a non-steep edge holds before snow spills over it. */
+    public int corniceLayers = 8;
+    /** Layers that must spill at once off natural terrain to start an avalanche. */
+    public int avalancheTriggerLayers = 6;
+    public int maxActiveAvalanches = 4;
+    /** Block light at or above this melts snow and stops it settling (torches). */
+    public int torchMeltLight = 10;
+
+    // --- Leaves ---
+    public float leafRate = 1.0f;
+
+    // --- Water ---
+    public int maxFloodBlocks = 6000;
+    public int maxRiverRise = 2;
+    public int maxRiverDrop = 2;
+    /** Water bodies smaller than this (surface blocks) dry up completely in a drought. */
+    public int smallPondSize = 48;
+
+    // --- Survival ---
+    public float blizzardHungerMultiplier = 2.0f;
+    /** Block light that lets crops keep growing in winter (greenhouses). */
+    public int greenhouseLight = 10;
+
+    public static SeasonsConfig get() { return instance; }
+
+    public static void load() {
+        try {
+            if (Files.exists(PATH)) {
+                try (Reader r = Files.newBufferedReader(PATH)) {
+                    SeasonsConfig loaded = GSON.fromJson(r, SeasonsConfig.class);
+                    if (loaded != null) instance = loaded;
+                }
+            }
+        } catch (Exception e) {
+            SeasonsMod.LOGGER.error("Failed to read mcseasons.json, using defaults", e);
+        }
+        if (instance.waterSimulation == WaterMode.FULL_SIM) {
+            SeasonsMod.LOGGER.warn("waterSimulation FULL_SIM is not implemented yet; running NEAR_PLAYER");
+        }
+        save();
+    }
+
+    public static void save() {
+        try {
+            Files.createDirectories(PATH.getParent());
+            try (Writer w = Files.newBufferedWriter(PATH)) { GSON.toJson(instance, w); }
+        } catch (Exception e) {
+            SeasonsMod.LOGGER.error("Failed to write mcseasons.json", e);
+        }
+    }
+
+    public boolean waterEnabled() { return waterSimulation != WaterMode.OFF; }
+
+    // ---- reflection helpers for the /seasons config command ----
+
+    public static List<String> keys() {
+        List<String> out = new ArrayList<>();
+        for (Field f : SeasonsConfig.class.getFields()) {
+            if (!Modifier.isStatic(f.getModifiers())) out.add(f.getName());
+        }
+        return out;
+    }
+
+    public static String getValue(String key) throws ReflectiveOperationException {
+        return String.valueOf(SeasonsConfig.class.getField(key).get(instance));
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void setValue(String key, String raw) throws ReflectiveOperationException {
+        Field f = SeasonsConfig.class.getField(key);
+        Class<?> t = f.getType();
+        Object v;
+        if (t == int.class) v = Integer.parseInt(raw);
+        else if (t == float.class) v = Float.parseFloat(raw);
+        else if (t == boolean.class) v = Boolean.parseBoolean(raw);
+        else if (t.isEnum()) v = Enum.valueOf((Class<Enum>) t, raw.toUpperCase());
+        else v = raw;
+        f.set(instance, v);
+        save();
+    }
+}

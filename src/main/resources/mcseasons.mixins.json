@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "com.mcseasons.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BiomeMixin",
+    "BlockStateBaseMixin",
+    "FireBlockMixin",
+    "PlayerMixin",
+    "SaplingBlockMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

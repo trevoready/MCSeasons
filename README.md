@@ -1,0 +1,68 @@
+# MC Seasons (Fabric 1.21.1)
+
+Seasons with weather that changes the world: wind-blown leaves, snow that loads roofs and slides
+into avalanches, rivers that flood and dry up, ice that forms from the shore in, and wildfires that run with the wind.
+
+## What each season does
+
+**Autumn**
+- Leaves change colour at mountain tops first; the colour line moves downhill through the season (client tint, no textures needed).
+- Leaves fall and blow downwind, piling up as **Leaf Pile** layers in the shelter behind walls and hills.
+- A deep leaf pile breaks your fall (8 layers = no damage).
+
+**Winter**
+- Nothing in `#mcseasons:winter_dormant` grows (crops, saplings, cane, cactus, ...), unless block light is at least `greenhouseLight` (a greenhouse).
+- Snow builds up in layers and then becomes snow blocks. Its load is checked against the roof underneath (see `snowDestruction`).
+- Steep (stair) roofs shed their snow over the edge. Flat roofs and ledges hold up to `corniceLayers` first.
+- Wind strips snow off open ground and builds drifts in the lee of walls, up to the height of the wall.
+- Blizzards freeze exposed players (frost overlay plus heart damage) and double hunger. Leather armour or a nearby fire, lit campfire, furnace or lava protects you.
+- Torches (block light ≥ `torchMeltLight`) melt snow and stop it settling, so a line of torches keeps a path clear.
+- Still water freezes from the shore inward as **Thin Ice**, which thickens over time into vanilla ice (a boat highway). Sprinting on young thin ice cracks it.
+- Avalanche rule: snow that is `slideDifferenceLayers` taller than a neighbouring pile slides onto it. Large spills off natural slopes become avalanches, which run downhill, pick up snow, knock entities around, smash plants (and weak blocks, depending on the setting) and **stop at trees**.
+
+**Spring**
+- Snow in direct sunlight melts quickly. The game casts a ray toward the sun, so snow in shade lasts much longer.
+- Melted snow feeds the water balance, so rivers rise. A snow block melting in a hollow (for example the bottom of an avalanche pile) becomes a pond.
+
+**Summer**
+- In dry spells, small ponds dry up completely, rivers drop up to `maxRiverDrop` blocks, farmland away from water dries out, and grass turns yellow.
+- Dry thunderstorms (wind and lightning, no rain) start fires. Fire spreads downwind across grass and leaves **Burned Soil**, and stops when it reaches water or when it rains.
+- Burned Soil sprouts saplings by itself, saplings on it grow several times faster, and it slowly turns back into grass.
+
+Storms of any season push players around in the open and can strip leaves off trees.
+
+## Settings (`config/mcseasons.json` or `/seasons config <key> <value>`)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `daysPerSeason` | 8 | In-game days per season (changing it keeps you at the same point in the year) |
+| `snowDestruction` | `WEAK_BLOCKS` | `OFF` = never breaks blocks · `WEAK_BLOCKS` = glass and placed leaves break at a full roof load · `FULL_COLLAPSE` = roofs fail based on material and distance to a wall or pillar, and collapses spread |
+| `waterSimulation` | `NEAR_PLAYER` | `OFF` · `NEAR_PLAYER` · `FULL_SIM` (planned, currently behaves like `NEAR_PLAYER`) |
+| `simulationRadius` / `columnsPerPlayerPerTick` | 48 / 24 | Performance: how far from each player, and how much work per tick |
+| `roofCapacityLayers` | 8 | Layers a flat roof holds before breaking |
+| `slideDifferenceLayers` | 2 | How much taller a pile must be than its neighbour before it slides |
+| `controlWeather`, `leaves`, `snowAccumulation`, `windDrifts`, `avalanches`, `ice`, `wildfires`, `blizzardDamage`, `winterDormancy`, `seasonalColors` | true | Turn individual features on or off |
+
+`/seasons config` lists every setting.
+
+## Commands (permission level 2 except `info`)
+- `/seasons info`: season, day, temperature shift, water balance, wind, storm
+- `/seasons set <spring|summer|autumn|winter>`
+- `/seasons storm <0-1>`, `/seasons clear`, `/seasons drystorm`
+- `/seasons wind <degrees> <strength>`: 0° = east, 90° = south; lasts 5 minutes
+- `/seasons water <-1..1>`: force a drought or a flood
+- `/seasons avalanche <layers>`: release one in front of you
+- `/seasons simulate <columns>`: fast-forward the world simulation around you
+
+## Building
+Gradle needs **JDK 25** to run (Loom 1.20). The mod itself targets Java 21.
+```
+set JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot
+gradlew build        # jar in build/libs
+gradlew runClient    # dev client
+```
+
+## How it works
+Every tick the server samples random columns around each player (`WorldSim`), so the cost scales with the number of players, not the size of the world.
+Every water change it makes is recorded in world data (`SeasonState.flooded` / `dried`), so floods recede and droughts end cleanly.
+Biome temperature is shifted by season (`BiomeMixin`), which makes vanilla snowfall and rain follow the seasons too.

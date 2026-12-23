@@ -1,0 +1,67 @@
+package com.mcseasons.season;
+
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.saveddata.SavedData;
+
+/** Persistent world data: season offset, weather memory and water-sim bookkeeping. */
+public class SeasonState extends SavedData {
+    public static final SavedData.Factory<SeasonState> FACTORY =
+            new SavedData.Factory<>(SeasonState::new, SeasonState::load, null);
+
+    public int dayOffset;
+    public float waterBalance;
+    public float daysSinceRain;
+    public float windAngle;
+    public float windStrength;
+    public float storm;
+    public float stormPeak = 0.8f;
+    public int weatherTimer;
+    /** Ticks of "dry thunderstorm" left: wind and lightning with no rain. */
+    public int dryStormTicks;
+    /** Ticks left on a manual /seasons wind override. */
+    public int windOverrideTicks;
+
+    /** Water blocks we added (floods, meltwater ponds). */
+    public final LongOpenHashSet flooded = new LongOpenHashSet();
+    /** Water blocks we removed in droughts, restored when it rains. */
+    public final LongOpenHashSet dried = new LongOpenHashSet();
+
+    public static SeasonState get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "mcseasons");
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putInt("dayOffset", dayOffset);
+        tag.putFloat("waterBalance", waterBalance);
+        tag.putFloat("daysSinceRain", daysSinceRain);
+        tag.putFloat("windAngle", windAngle);
+        tag.putFloat("windStrength", windStrength);
+        tag.putFloat("storm", storm);
+        tag.putFloat("stormPeak", stormPeak);
+        tag.putInt("weatherTimer", weatherTimer);
+        tag.putInt("dryStormTicks", dryStormTicks);
+        tag.putLongArray("flooded", flooded.toLongArray());
+        tag.putLongArray("dried", dried.toLongArray());
+        return tag;
+    }
+
+    public static SeasonState load(CompoundTag tag, HolderLookup.Provider registries) {
+        SeasonState s = new SeasonState();
+        s.dayOffset = tag.getInt("dayOffset");
+        s.waterBalance = tag.getFloat("waterBalance");
+        s.daysSinceRain = tag.getFloat("daysSinceRain");
+        s.windAngle = tag.getFloat("windAngle");
+        s.windStrength = tag.getFloat("windStrength");
+        s.storm = tag.getFloat("storm");
+        s.stormPeak = tag.contains("stormPeak") ? tag.getFloat("stormPeak") : 0.8f;
+        s.weatherTimer = tag.getInt("weatherTimer");
+        s.dryStormTicks = tag.getInt("dryStormTicks");
+        for (long l : tag.getLongArray("flooded")) s.flooded.add(l);
+        for (long l : tag.getLongArray("dried")) s.dried.add(l);
+        return s;
+    }
+}
