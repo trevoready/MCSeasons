@@ -51,6 +51,10 @@ public class SeasonsConfig {
     public boolean blizzardDamage = true;
     public boolean winterDormancy = true;
     public boolean seasonalColors = true;
+    /** Client: rain and snow lean with the wind. */
+    public boolean slantedPrecipitation = true;
+    /** Client: ambient leaves blowing off trees and out of piles. */
+    public boolean windParticles = true;
 
     // --- Snow ---
     public float snowRate = 1.0f;

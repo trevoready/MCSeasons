@@ -1,13 +1,12 @@
 package com.mcseasons.world;
 
+import com.mcseasons.ModParticles;
 import com.mcseasons.block.LeafPileBlock;
 import com.mcseasons.block.ModBlocks;
 import com.mcseasons.config.SeasonsConfig;
 import com.mcseasons.season.Season;
 import com.mcseasons.season.SeasonClock;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -35,8 +34,7 @@ public final class LeafSystem {
         BlockPos topPos = new BlockPos(x, topY, z);
         BlockState top = level.getBlockState(topPos);
         if (top.getBlock() instanceof LeavesBlock && !top.getValue(LeavesBlock.PERSISTENT) && r.nextFloat() < drop) {
-            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, top),
-                    x + 0.5, topY - 0.2, z + 0.5, 4, 0.4, 0.2, 0.4, 0.05);
+            level.sendParticles(ModParticles.FALLING_LEAF, x + 0.5, topY - 0.2, z + 0.5, 4, 0.4, 0.2, 0.4, 0);
             if (!WindTransport.budget()) return;
             if (!WindTransport.carry(level, x, z, WindTransport.Kind.LEAVES, r)) {
                 // Calm air: leaves fall straight down under the tree.

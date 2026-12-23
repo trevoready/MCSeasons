@@ -1,12 +1,11 @@
 package com.mcseasons.world;
 
+import com.mcseasons.ModParticles;
 import com.mcseasons.block.LeafPileBlock;
 import com.mcseasons.block.ModBlocks;
 import com.mcseasons.config.SeasonsConfig;
 import com.mcseasons.season.SeasonClock;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -100,8 +99,7 @@ public final class WindTransport {
         if (c.depth() > 0) return false; // leaves landing on snow get buried / lost
         boolean ok = addLeafLayer(level, c);
         if (ok) {
-            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ModBlocks.LEAF_PILE.defaultBlockState()),
-                    x + 0.5, c.baseY() + 0.3, z + 0.5, 3, 0.3, 0.1, 0.3, 0.02);
+            level.sendParticles(ModParticles.FALLING_LEAF, x + 0.5, c.baseY() + 0.6, z + 0.5, 3, 0.3, 0.2, 0.3, 0);
         }
         return ok;
     }

@@ -31,6 +31,10 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 
 Storms of any season push players around in the open and can strip leaves off trees.
 
+**Wind visuals (client)**
+- Rain and snow slant with the wind: the top of each streak sits upwind, and the angle grows with wind strength.
+- Leaf particles blow off trees (heavily in autumn and in storms, a little in any strong wind), tumble along the ground, and gusts lift leaves out of leaf piles. They take their colour from the foliage tint, so they match the trees.
+
 ## Settings (`config/mcseasons.json` or `/seasons config <key> <value>`)
 
 | Key | Default | Meaning |
@@ -41,6 +45,7 @@ Storms of any season push players around in the open and can strip leaves off tr
 | `simulationRadius` / `columnsPerPlayerPerTick` | 48 / 24 | Performance: how far from each player, and how much work per tick |
 | `roofCapacityLayers` | 8 | Layers a flat roof holds before breaking |
 | `slideDifferenceLayers` | 2 | How much taller a pile must be than its neighbour before it slides |
+| `slantedPrecipitation`, `windParticles` | true | Client visuals: rain and snow slant, blowing leaves |
 | `controlWeather`, `leaves`, `snowAccumulation`, `windDrifts`, `avalanches`, `ice`, `wildfires`, `blizzardDamage`, `winterDormancy`, `seasonalColors` | true | Turn individual features on or off |
 
 `/seasons config` lists every setting.

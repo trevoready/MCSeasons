@@ -1,5 +1,6 @@
 package com.mcseasons.client;
 
+import com.mcseasons.ModParticles;
 import com.mcseasons.block.ModBlocks;
 import com.mcseasons.net.SeasonSyncPayload;
 import com.mcseasons.season.SeasonClock;
@@ -7,6 +8,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
@@ -35,6 +37,8 @@ public class SeasonsClient implements ClientModInitializer {
             SeasonClock.storm = payload.storm();
         });
 
+        ParticleFactoryRegistry.getInstance().register(ModParticles.FALLING_LEAF, FallingLeafParticle.Provider::new);
+
         ClientTickEvents.END_CLIENT_TICK.register(SeasonsClient::tick);
     }
 
@@ -45,6 +49,8 @@ public class SeasonsClient implements ClientModInitializer {
         }
         // In multiplayer the client is the only writer; in singleplayer it matches the server anyway.
         if (mc.getSingleplayerServer() == null) SeasonClock.dayTime = mc.level.getDayTime();
+        ClientWind.tick();
+        WindParticles.tick(mc);
 
         // Leaf/grass colours are baked into chunk meshes, so rebuild them when the colours shift.
         int key = ClientColors.colorKey();

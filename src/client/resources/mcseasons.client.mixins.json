@@ -3,7 +3,8 @@
   "package": "com.mcseasons.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "BiomeColorsMixin"
+    "BiomeColorsMixin",
+    "LevelRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

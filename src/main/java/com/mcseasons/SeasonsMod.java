@@ -26,6 +26,7 @@ public class SeasonsMod implements ModInitializer {
     public void onInitialize() {
         SeasonsConfig.load();
         ModBlocks.init();
+        ModParticles.init();
 
         PayloadTypeRegistry.playS2C().register(SeasonSyncPayload.TYPE, SeasonSyncPayload.CODEC);
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, env) -> SeasonsCommand.register(dispatcher));
