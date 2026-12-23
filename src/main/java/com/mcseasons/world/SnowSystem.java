@@ -1,5 +1,6 @@
 package com.mcseasons.world;
 
+import com.mcseasons.ModParticles;
 import com.mcseasons.SeasonTags;
 import com.mcseasons.config.SeasonsConfig;
 import com.mcseasons.season.SeasonClock;
@@ -48,7 +49,10 @@ public final class SnowSystem {
             }
             if (cfg.windDrifts && wind > 0.45f && r.nextFloat() < (wind - 0.4f) * 0.8f
                     && WindTransport.isExposed(level, x, z, c.surfaceBlockY()) && WindTransport.budget()) {
-                if (c.removeLayers(level, 1) > 0) WindTransport.carry(level, x, z, WindTransport.Kind.SNOW, r);
+                if (c.removeLayers(level, 1) > 0) {
+                    level.sendParticles(ModParticles.BLOWING_SNOW, x + 0.5, c.surfaceBlockY() + 0.2, z + 0.5, 6, 0.4, 0.05, 0.4, 0);
+                    WindTransport.carry(level, x, z, WindTransport.Kind.SNOW, r);
+                }
                 return;
             }
             if (r.nextInt(3) == 0) trySlide(level, c, r, 0);

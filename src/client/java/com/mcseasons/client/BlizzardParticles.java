@@ -1,0 +1,72 @@
+package com.mcseasons.client;
+
+import com.mcseasons.ModParticles;
+import com.mcseasons.config.SeasonsConfig;
+import com.mcseasons.season.SeasonClock;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowLayerBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Blowing snow around the camera: dense sideways streaks during blizzards, and low drift
+ * skimming off exposed snow whenever the wind is strong in cold weather.
+ */
+public final class BlizzardParticles {
+    private BlizzardParticles() {}
+
+    public static void tick(Minecraft mc) {
+        ClientLevel level = mc.level;
+        if (level == null || mc.isPaused() || !SeasonsConfig.get().windParticles) return;
+        RandomSource r = level.random;
+        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        BlockPos camPos = BlockPos.containing(cam);
+        Biome biome = level.getBiome(camPos).value();
+        if (!biome.coldEnoughToSnow(camPos)) return;
+        float wind = ClientWind.strength();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+
+        // Whiteout: airborne snow racing with the wind.
+        float rain = level.getRainLevel(1f);
+        if (biome.hasPrecipitation() && rain > 0.2f && SeasonClock.storm > 0.55f) {
+            float intensity = Mth.clamp((SeasonClock.storm - 0.4f) / 0.6f, 0f, 1f) * rain;
+            int n = (int) (55 * intensity);
+            for (int i = 0; i < n; i++) {
+                double x = cam.x + r.nextInt(29) - 14 + r.nextDouble();
+                double y = cam.y + r.nextInt(14) - 3 + r.nextDouble();
+                double z = cam.z + r.nextInt(29) - 14 + r.nextDouble();
+                m.set(x, y, z);
+                if (!level.canSeeSky(m) || !level.getBlockState(m).isAir()) continue;
+                level.addParticle(ModParticles.BLOWING_SNOW, x, y, z, 0, -0.05, 0);
+            }
+        }
+
+        // Ground drift: wind lifting snow off the surface.
+        if (wind > 0.45f) {
+            int n = (int) (24 * (wind - 0.3f));
+            for (int i = 0; i < n; i++) {
+                int x = camPos.getX() + r.nextInt(33) - 16;
+                int z = camPos.getZ() + r.nextInt(33) - 16;
+                int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+                if (Math.abs(top - cam.y) > 12) continue;
+                m.set(x, top - 1, z);
+                BlockState s = level.getBlockState(m);
+                if (!s.is(Blocks.SNOW) && !s.is(Blocks.SNOW_BLOCK)) {
+                    // Layer snow doesn't always reach the heightmap top; check the block itself.
+                    m.set(x, top, z);
+                    s = level.getBlockState(m);
+                    if (!s.is(Blocks.SNOW)) continue;
+                }
+                double y = s.is(Blocks.SNOW) && m.getY() == top ? top + s.getValue(SnowLayerBlock.LAYERS) / 8.0 : top;
+                level.addParticle(ModParticles.BLOWING_SNOW, x + r.nextDouble(), y + 0.05, z + r.nextDouble(), 0, 0, 0);
+            }
+        }
+    }
+}

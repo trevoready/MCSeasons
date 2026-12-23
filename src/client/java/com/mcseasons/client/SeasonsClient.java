@@ -38,6 +38,7 @@ public class SeasonsClient implements ClientModInitializer {
         });
 
         ParticleFactoryRegistry.getInstance().register(ModParticles.FALLING_LEAF, FallingLeafParticle.Provider::new);
+        ParticleFactoryRegistry.getInstance().register(ModParticles.BLOWING_SNOW, BlowingSnowParticle.Provider::new);
 
         ClientTickEvents.END_CLIENT_TICK.register(SeasonsClient::tick);
     }
@@ -51,6 +52,7 @@ public class SeasonsClient implements ClientModInitializer {
         if (mc.getSingleplayerServer() == null) SeasonClock.dayTime = mc.level.getDayTime();
         ClientWind.tick();
         WindParticles.tick(mc);
+        BlizzardParticles.tick(mc);
 
         // Leaf/grass colours are baked into chunk meshes, so rebuild them when the colours shift.
         int key = ClientColors.colorKey();
