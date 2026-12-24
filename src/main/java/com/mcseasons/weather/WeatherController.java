@@ -84,6 +84,8 @@ public final class WeatherController {
             st.waterBalance -= EVAPORATION[si];
             st.daysSinceRain += 1f / 24000f;
         }
+        // High water runs off downstream: the more surplus, the faster the rivers carry it away.
+        if (st.waterBalance > 0) st.waterBalance -= st.waterBalance * st.waterBalance * 4e-6f * cfg.riverDrainRate;
         st.waterBalance = Mth.clamp(st.waterBalance, -1f, 1f);
         SeasonClock.waterBalance = st.waterBalance;
 

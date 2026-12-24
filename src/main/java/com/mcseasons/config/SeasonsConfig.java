@@ -98,6 +98,23 @@ public class SeasonsConfig {
     public int runoffParcelsPerTick = 48;
     /** How fast meltwater ponds soak away and evaporate (1 = normal). */
     public float runoffDryRate = 1.0f;
+    /** Flood water and runoff wash away leaf piles (stranding them on the shore) and snow. */
+    public boolean floodScour = true;
+    /** How fast raised rivers and lakes drain downstream toward the sea; higher water drains faster (1 = normal). */
+    public float riverDrainRate = 1.0f;
+
+    // --- Avalanche debris ---
+    /** Force (snow layers x speed) at which an avalanche snaps the trees in its path and carries them off. */
+    public float avalancheTreeForce = 150f;
+    /** Trees and smashed blocks are carried along and buried in the deposit; they come out as rubble when it melts. */
+    public boolean avalancheRubble = true;
+
+    // --- Wood rot ---
+    /** Wood that stands in water rots (planks fastest), turns to rotten wood and finally crumbles. */
+    public boolean woodRot = true;
+    public float woodRotRate = 1.0f;
+    /** Parts of a structure that lose their support (rot, avalanches) fall. With FULL_COLLAPSE, overlong spans fail too. */
+    public boolean structuralCollapse = true;
 
     // --- Survival ---
     public float blizzardHungerMultiplier = 2.0f;

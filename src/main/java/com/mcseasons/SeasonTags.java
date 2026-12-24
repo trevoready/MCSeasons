@@ -20,6 +20,8 @@ public final class SeasonTags {
     public static final TagKey<Block> WINTER_DORMANT = tag("winter_dormant");
     /** Ground that wildfire can run across and scorch. */
     public static final TagKey<Block> SCORCHABLE = tag("scorchable");
+    /** Wood that rots when it stands in water. */
+    public static final TagKey<Block> ROTS = tag("rots");
 
     private static TagKey<Block> tag(String name) {
         return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(SeasonsMod.MOD_ID, name));

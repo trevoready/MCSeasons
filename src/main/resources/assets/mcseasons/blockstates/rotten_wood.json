@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "mcseasons:block/rotten_wood"
+      },
+      {
+        "model": "mcseasons:block/rotten_wood",
+        "y": 90
+      },
+      {
+        "model": "mcseasons:block/rotten_wood",
+        "y": 180
+      },
+      {
+        "model": "mcseasons:block/rotten_wood",
+        "y": 270
+      }
+    ]
+  }
+}

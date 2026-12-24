@@ -144,7 +144,14 @@ public final class WaterSystem {
     private static void flood(ServerLevel level, BlockPos pos, SeasonState st, SeasonsConfig cfg, RandomSource r) {
         BlockPos up = pos.above();
         if (st.flooded.size() >= cfg.maxFloodBlocks || r.nextFloat() > 0.3f) return;
-        if (!level.getBlockState(up).isAir()) return;
+        BlockState at = level.getBlockState(up);
+        if (cfg.floodScour && at.is(ModBlocks.LEAF_PILE)) {
+            Runoff.washLeaves(level, up, r); // the rising water lifts the leaves and leaves them on the new shore
+        } else if (cfg.floodScour && at.is(Blocks.SNOW)) {
+            level.setBlock(up, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL); // slush, gone into the river
+        } else if (!at.isAir()) {
+            return;
+        }
         level.setBlockAndUpdate(up, Blocks.WATER.defaultBlockState());
         st.flooded.add(up.asLong());
         st.setDirty();

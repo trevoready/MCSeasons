@@ -50,10 +50,18 @@ public final class ModBlocks {
             .pushReaction(PushReaction.DESTROY)
             .randomTicks()));
 
+    /** What soaked wood turns into before it crumbles away. Weak, soft and crumbly. */
+    public static final Block ROTTEN_WOOD = register("rotten_wood", new Block(BlockBehaviour.Properties.of()
+            .mapColor(MapColor.TERRACOTTA_BROWN)
+            .strength(0.6f)
+            .sound(SoundType.ROOTED_DIRT)
+            .ignitedByLava()));
+
     public static final Item LEAF_PILE_ITEM = item("leaf_pile", LEAF_PILE);
     public static final Item THIN_ICE_ITEM = item("thin_ice", THIN_ICE);
     public static final Item BURNED_SOIL_ITEM = item("burned_soil", BURNED_SOIL);
     public static final Item ICICLE_ITEM = item("icicle", ICICLE);
+    public static final Item ROTTEN_WOOD_ITEM = item("rotten_wood", ROTTEN_WOOD);
 
     private static Block register(String name, Block block) {
         return Registry.register(BuiltInRegistries.BLOCK, ResourceLocation.fromNamespaceAndPath(SeasonsMod.MOD_ID, name), block);
@@ -66,11 +74,13 @@ public final class ModBlocks {
 
     public static void init() {
         FlammableBlockRegistry.getDefaultInstance().add(LEAF_PILE, 60, 100);
+        FlammableBlockRegistry.getDefaultInstance().add(ROTTEN_WOOD, 5, 20);
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.NATURAL_BLOCKS).register(e -> {
             e.accept(LEAF_PILE_ITEM);
             e.accept(THIN_ICE_ITEM);
             e.accept(BURNED_SOIL_ITEM);
             e.accept(ICICLE_ITEM);
+            e.accept(ROTTEN_WOOD_ITEM);
         });
     }
 }

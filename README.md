@@ -38,8 +38,10 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - Still water freezes from the shore inward as **Thin Ice**, which thickens over time into vanilla ice (a boat highway). Sprinting on young thin ice cracks it.
 - Avalanche rule: snow that is `slideDifferenceLayers` taller than a neighbouring pile slides onto it. Large spills off natural slopes become avalanches. Where an avalanche stops, its snow runs out into a cone.
 - **Avalanches have speed.** They pick up speed on steep slopes and snow as they go, and a big one runs out 20-odd blocks across flat ground at the bottom before friction stops it. They knock entities around (harder the bigger and faster they are).
-  - **Trees:** an avalanche can't go through a trunk. Trees beside its path brake it, and snow piles up behind them; a stand of trees stops it.
-  - **What breaks:** plants always go. Glass and leaves go unless `snowDestruction` is `OFF`. With `FULL_COLLAPSE`, a big, fast avalanche flattens wood, wool and other soft building blocks.
+  - **Trees:** an ordinary avalanche can't go through a trunk. Trees beside its path brake it, and snow piles up behind them; a stand of trees stops it.
+  - **Big avalanches snap trees.** Once its force (snow carried × speed) passes `avalancheTreeForce`, an avalanche breaks the trees in its way at snow level. The stump stays, the crown is torn off, and the logs are swept along. Each tree it snaps costs it a quarter of its speed, so a dense forest still stops it in the end.
+  - **Rubble:** snapped logs and the wreckage of anything it flattened are carried along and buried in the deposit. When that snow melts in spring they come out as a rubble field of fallen logs and broken planks at the end of the slide path. A later avalanche that scours the deposit picks the debris up again.
+  - **What breaks:** plants always go. Glass and leaves go unless `snowDestruction` is `OFF`. With `FULL_COLLAPSE`, a big, fast avalanche flattens wood, wool and other soft building blocks up to four blocks high, low roofs included. Whatever they held up then has to stand on its own (see *Structures* below).
   - **Hard blocks:** stone, cobblestone, bricks, deepslate, iron and anything else with blast resistance 6 or more never break. A wall or wedge of them turns an avalanche aside or stops it, so build one uphill of a house.
   - **Snow sheds:** a hard roof over a path or building, in line with the slope, lets avalanches run over the top. Only what is out in the open at snow level gets hit; anyone underneath is safe.
   - Start one yourself with `/seasons avalanche <layers>` (works from `/execute positioned … rotated …` too).
@@ -53,9 +55,20 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
   - **Streams:** where enough water keeps passing the same spot on natural ground, a stream appears and cascades down the slope. Streams dry up within a minute or so of the melt stopping.
   - **Valleys and hollows** fill from the bottom up into ponds. When a pond is full it spills over its lowest edge and the water runs on downhill, so chains of hollows fill one after another. Avalanche piles in hollows melt into ponds this way.
   - **Rivers and lakes** that meltwater reaches rise by up to `maxRiverRise` blocks and flood their banks. Water reaching the sea is gone. Anything left over soaks in and raises the water balance, so rivers everywhere rise in a big melt.
+  - **Drainage:** raised water drains away downstream, faster the higher it stands, rain or shine. If the river connects to the sea it goes there. If not, it spills over the lowest point of the bank and runs on downhill as a new flood wave. A closed lake can only evaporate. Across the world, a high water balance also runs off faster the higher it is (`riverDrainRate`).
+  - **Floods wash things away:** fast-running meltwater strips the snow it runs over (which melts into the flow), picks up leaf piles and carries them, then strands them where the water slows or reaches a pond or shore. Leaves pile up in wrack lines along the water's edge. Water rising over a leaf pile lifts it onto the new shore (`floodScour`).
   - **Drying:** meltwater ponds and floods soak away and evaporate a layer at a time: slowly in spring, fastest in summer sun, faster on soil and sand than on rock, and not at all while it rains.
   - **Gutters:** water on roofs, paths and floors drains away instead of pooling; only real ground (dirt, stone, sand, gravel, clay, farmland) holds a pond.
   - Meltwater never turns into permanent springs: vanilla's infinite-water rule is switched off next to it, so everything it made dries up again.
+
+- **Wood rots in water.** Wooden blocks standing in water rot (`woodRot`). Each wet face speeds it up. Flood water rots wood about three times faster than a lake lapping at a jetty. Warmth speeds rot up and frost nearly stops it.
+  - **Planks and everything made from them rot about three times faster than whole logs.** Living trees never rot.
+  - Rotted planks and logs turn into **Rotten Wood**: soft, crumbly and weak (it breaks under a full snow load and carries only a short span). Slabs, stairs, fences and doors just crumble.
+  - Rotten wood that stays wet crumbles away completely. A flooded wooden house rots from the waterline up.
+- **Structures need support.** When rot or an avalanche knocks something out, the building around it is checked. Every built block needs a load path to the ground: straight up a wall or pillar is free, but each block of horizontal span costs one. Anything left without a path falls as falling blocks and lands as a pile of wreckage. Chests spill their contents; doors and beds break.
+  - Every mode except `OFF`: only parts with no support at all fall.
+  - With `FULL_COLLAPSE`, spans count too: wood carries 6 blocks from the nearest support, logs 8, stone and brick 12, glass 3, rotten wood 2.
+  - Turn it off with `structuralCollapse`.
 
 **Summer**
 - In dry spells, small ponds dry up completely, rivers drop up to `maxRiverDrop` blocks, farmland away from water dries out, and grass turns yellow.
@@ -91,6 +104,13 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 | `runoffDryRate` | 1.0 | How fast meltwater ponds and floods dry up |
 | `maxRunoffBlocks` | 20000 | Cap on meltwater pond and stream blocks |
 | `runoffParcelsPerTick` | 48 | Performance: meltwater traced downhill per tick |
+| `floodScour` | true | Running meltwater and rising water wash away snow and carry leaf piles to the shore |
+| `riverDrainRate` | 1.0 | How fast raised rivers and lakes drain downstream toward the sea (higher water drains faster) |
+| `avalancheTreeForce` | 150 | Force (snow layers × speed) at which an avalanche snaps trees instead of being stopped by them |
+| `avalancheRubble` | true | Snapped trees and smashed blocks are buried in the deposit and left as rubble when it melts |
+| `woodRot` | true | Wood standing in water rots into Rotten Wood and crumbles |
+| `woodRotRate` | 1.0 | Rot speed. At 1, flooded planks rot through in about a day and a half of summer |
+| `structuralCollapse` | true | Parts of a building that lose their support fall (spans also count with `FULL_COLLAPSE`) |
 | `controlWeather`, `leaves`, `snowAccumulation`, `windDrifts`, `avalanches`, `ice`, `icicles`, `wildfires`, `blizzardDamage`, `winterDormancy`, `seasonalColors` | true | Turn individual features on or off |
 
 `/seasons config` lists every setting.
@@ -116,5 +136,5 @@ gradlew runClient    # dev client
 
 ## How it works
 Weather acts on every ticking chunk in the overworld, the same chunks vanilla random-ticks (`ServerLevelMixin` → `WorldSim`), a few random columns per chunk per tick. The cost scales with the loaded area and is set by `columnsPerChunkPerTick`.
-Every water change it makes is recorded in world data (`SeasonState.flooded` / `dried` / `runoff` / `streams`), so floods recede and droughts end cleanly. Snowmelt is traced downhill as parcels of water (`Runoff`), a capped number per tick.
+Every water change it makes is recorded in world data (`SeasonState.flooded` / `dried` / `runoff` / `streams`), so floods recede and droughts end cleanly. Snowmelt is traced downhill as parcels of water (`Runoff`), a capped number per tick. Where raised water drains to is searched once per area and cached for two minutes. Rot progress (`SeasonState.rot`) and buried avalanche debris (`SeasonState.rubble`) are saved with the world. Debris is kept as data, not blocks, until its snow melts. Wood rot is checked by the same column simulation (`WoodRot`). Structural checks (`Collapse`) only run where rot or an avalanche removed something, a couple per tick, and give up on structures over 2048 blocks.
 Biome temperature is shifted by season (`BiomeMixin`), which makes vanilla snowfall and rain follow the seasons too.

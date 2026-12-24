@@ -35,6 +35,7 @@ public final class WorldSim {
             WaterSystem.process(level, x, z, r);
             SnowSystem.process(level, x, z, r);
             if (cfg.leaves) LeafSystem.process(level, x, z, r);
+            WoodRot.columnTick(level, x, z, r);
         });
     }
 
@@ -44,7 +45,9 @@ public final class WorldSim {
         SnowReactor.runInternal(() -> {
             StructureLoad.tickPending();
             AvalancheManager.tick(level.getGameTime());
+            Collapse.tick(level);
         });
+        if (level.getGameTime() % 600 == 0) WoodRot.validate(level);
         SnowReactor.tick(level.getGameTime());
         PlayerClimate.tick(level);
         WindTransport.resetBudget();

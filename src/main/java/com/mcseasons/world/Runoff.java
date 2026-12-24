@@ -9,6 +9,9 @@ import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import com.mcseasons.block.LeafColor;
+import com.mcseasons.block.LeafPileBlock;
+import com.mcseasons.block.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -34,12 +37,29 @@ import java.util.List;
  * raises it and floods its banks. When the melt stops the streams dry up, and the ponds and
  * floods slowly soak away and evaporate, fastest in summer sun.
  *
+ * <p>Running water scours what lies in its path: snow washes away (and melts into the flow)
+ * and leaf piles are carried along and stranded where the water slows or reaches a shore.
+ * Water raised over a river or lake drains away downstream toward the sea, faster the
+ * higher it stands.</p>
+ *
  * <p>Volume is counted in units: 8 units fill one block of water.</p>
  */
 public final class Runoff {
     private Runoff() {}
 
-    private record Parcel(int x, int z, float volume) {}
+    private static final class Parcel {
+        final int x, z;
+        float volume;
+        /** Leaf layers it is carrying, and their colour. */
+        int leaves;
+        LeafColor color = LeafColor.BROWN;
+
+        Parcel(int x, int z, float volume) {
+            this.x = x;
+            this.z = z;
+            this.volume = volume;
+        }
+    }
 
     private static final int UNITS_PER_BLOCK = 8;
     private static final int MAX_STEPS = 160;
@@ -55,6 +75,14 @@ public final class Runoff {
     /** Water waiting to pool, per 8x8 area. */
     private static final Long2FloatOpenHashMap POOL = new Long2FloatOpenHashMap();
     private static final Long2IntOpenHashMap SURFACE = new Long2IntOpenHashMap();
+    /** Where each raised river or lake drains to, per 8x8 area and height (cached for a while). */
+    private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Outlet> OUTLETS = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+    private static final int OUTLET_SEARCH = 4096;
+    private static final int OUTLET_CACHE_TICKS = 2400;
+    private static long drainedToSea, drainedDownstream;
+
+    /** x/z of the land it spills onto (sea = the water just leaves the map), or none. */
+    private record Outlet(int x, int z, boolean sea, boolean none, long time) {}
     private static int lastQueued;
 
     public static void clear() {
@@ -62,6 +90,7 @@ public final class Runoff {
         FLOW.clear();
         POOL.clear();
         SURFACE.clear();
+        OUTLETS.clear();
     }
 
     public static int queued() { return QUEUE.size(); }
@@ -96,13 +125,16 @@ public final class Runoff {
 
     private static void trace(ServerLevel level, Parcel p) {
         RandomSource r = level.random;
-        int x = p.x(), z = p.z();
+        int x = p.x, z = p.z;
         int px = Integer.MIN_VALUE, pz = Integer.MIN_VALUE;
         int flat = 0;
         for (int step = 0; step < MAX_STEPS; step++) {
             int h = surface(level, x, z);
             if (h == Integer.MIN_VALUE) return; // ran into unloaded chunks
-            if (endsInSea(level, x, h, z)) return;
+            if (endsInSea(level, x, h, z)) {
+                strand(level, px, pz, p); // flotsam washes up on the beach
+                return;
+            }
 
             int bestX = 0, bestZ = 0, bestH = h;
             boolean found = false;
@@ -119,7 +151,8 @@ public final class Runoff {
                 }
             }
             if (found) {
-                flow(level, x, h, z, p.volume());
+                flow(level, x, h, z, p.volume);
+                scour(level, x, h, z, p, true);
                 px = x;
                 pz = z;
                 x = bestX;
@@ -140,6 +173,7 @@ public final class Runoff {
                     }
                 }
                 if (count > 0) {
+                    scour(level, x, h, z, p, false);
                     px = x;
                     pz = z;
                     x = cx;
@@ -148,10 +182,81 @@ public final class Runoff {
                     continue;
                 }
             }
-            pool(level, x, h, z, p.volume());
+            strand(level, px, pz, p); // leaves wash up at the edge of the pond
+            pool(level, x, h, z, p.volume);
             return;
         }
-        pool(level, x, surface(level, x, z), z, p.volume());
+        strand(level, x, z, p);
+        pool(level, x, surface(level, x, z), z, p.volume);
+    }
+
+    /**
+     * Running water strips what lies in its way: the more water has been coming through here
+     * lately (and the steeper it runs), the more likely. Snow washes off and melts into the flow;
+     * leaf piles are picked up and carried. Slack water drops its leaves again.
+     */
+    private static void scour(ServerLevel level, int x, int h, int z, Parcel p, boolean downhill) {
+        if (!SeasonsConfig.get().floodScour) return;
+        float power = FLOW.get(BlockPos.asLong(x, 0, z)) * (downhill ? 1f : 0.35f);
+        RandomSource r = level.random;
+        if (p.leaves > 0 && power < 1.5f && r.nextFloat() < 0.15f) {
+            if (LeafSystem.scatterInto(level, new BlockPos(x, LeafSystem.groundY(level, x, z), z), p.color)) p.leaves--;
+            return;
+        }
+        if (power < 2f || r.nextFloat() >= Math.min(0.6f, power / (STREAM_FLOW * 3))) return;
+        // A leaf pile here (it may be what the surface rests on, or a thin one the water runs over).
+        for (int y = h; y >= h - 1; y--) {
+            BlockPos at = new BlockPos(x, y, z);
+            BlockState s = level.getBlockState(at);
+            if (s.is(ModBlocks.LEAF_PILE)) {
+                int take = Math.min(s.getValue(LeafPileBlock.LAYERS), 1 + r.nextInt(2));
+                if (p.leaves + take > 24) return;
+                p.leaves += take;
+                p.color = s.getValue(LeafPileBlock.COLOR);
+                int left = s.getValue(LeafPileBlock.LAYERS) - take;
+                level.setBlock(at, left > 0 ? s.setValue(LeafPileBlock.LAYERS, left) : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                SURFACE.remove(BlockPos.asLong(x, 0, z));
+                return;
+            }
+        }
+        // Snow the water runs over or under: washes away as slush.
+        SnowColumn c = SnowColumn.of(level, x, z);
+        if (c.depth() > 0 && Math.abs(c.baseY() - h) <= 2 && !level.getBiome(c.support().above()).value().coldEnoughToSnow(c.support().above())) {
+            int gone = c.removeLayers(level, 1 + r.nextInt(2));
+            p.volume += gone * SeasonsConfig.get().meltwaterPerLayer;
+            SURFACE.remove(BlockPos.asLong(x, 0, z));
+        }
+    }
+
+    /** The water stops here: whatever leaves it carried are left on the nearest dry ground. */
+    private static void strand(ServerLevel level, int x, int z, Parcel p) {
+        if (p.leaves <= 0 || x == Integer.MIN_VALUE) return;
+        RandomSource r = level.random;
+        for (int tries = 0; p.leaves > 0 && tries < p.leaves * 3 + 4; tries++) {
+            int sx = x + r.nextInt(3) - 1, sz = z + r.nextInt(3) - 1;
+            if (!level.hasChunk(sx >> 4, sz >> 4)) continue;
+            if (LeafSystem.scatterInto(level, new BlockPos(sx, LeafSystem.groundY(level, sx, sz), sz), p.color)) p.leaves--;
+        }
+        p.leaves = 0; // the rest sinks and rots
+    }
+
+    /** Flood water rising over a leaf pile lifts it off and strands it on a dry neighbour. */
+    public static void washLeaves(ServerLevel level, BlockPos pos, RandomSource r) {
+        BlockState s = level.getBlockState(pos);
+        if (!s.is(ModBlocks.LEAF_PILE)) return;
+        LeafColor color = s.getValue(LeafPileBlock.COLOR);
+        int layers = s.getValue(LeafPileBlock.LAYERS);
+        level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        int start = r.nextInt(4);
+        for (int i = 0; i < 8 && layers > 0; i++) {
+            Direction d = Direction.from2DDataValue((start + i) & 3);
+            BlockPos n = pos.relative(d, 1 + i / 4);
+            if (!level.hasChunk(n.getX() >> 4, n.getZ() >> 4)) continue;
+            if (LeafSystem.scatterInto(level, new BlockPos(n.getX(), LeafSystem.groundY(level, n.getX(), n.getZ()), n.getZ()), color)) {
+                layers--;
+                i--; // try the same side again
+            }
+        }
     }
 
     /** First free block above the ground, water or snowpack. Snow layers, plants and flowing water don't stop it. */
@@ -205,6 +310,7 @@ public final class Runoff {
                 if (level.getFluidState(q).isSource()) return;
             }
         }
+        washLeaves(level, pos, level.random);
         level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
         st.streams.add(pos.asLong());
         st.setDirty();
@@ -296,6 +402,7 @@ public final class Runoff {
         } else if (!natural(bed) && ours == 0) {
             return false; // roofs, paths and floors drain away (gutters); only real ground holds a pond
         }
+        washLeaves(level, pos, level.random);
         level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
         st.runoff.add(pos.asLong());
         st.setDirty();
@@ -304,7 +411,7 @@ public final class Runoff {
     }
 
     private static boolean placeable(BlockState s) {
-        if (s.isAir() || s.is(Blocks.SNOW)) return true;
+        if (s.isAir() || s.is(Blocks.SNOW) || s.is(ModBlocks.LEAF_PILE) && SeasonsConfig.get().floodScour) return true;
         if (s.getFluidState().is(FluidTags.WATER) && !s.getFluidState().isSource() && s.is(Blocks.WATER)) return true;
         return s.getFluidState().isEmpty() && (s.canBeReplaced() || s.is(SeasonTags.SNOW_BURIES)) && !s.is(BlockTags.FIRE);
     }
@@ -327,6 +434,7 @@ public final class Runoff {
                 && level.getBlockState(top.below()).is(Blocks.WATER)) top = top.below();
         SeasonState st = SeasonState.get(level.getServer());
         if (!st.runoff.contains(top.asLong())) return false;
+        if (drain(level, top, st, r)) return true;
         if (level.isRaining()) return true;
         float rate = switch (SeasonClock.season()) {
             case SPRING -> 0.03f;
@@ -339,7 +447,13 @@ public final class Runoff {
         if (bed.is(BlockTags.DIRT) || bed.is(BlockTags.SAND) || bed.is(Blocks.GRAVEL)) rate *= 1.4f; // soaks in
         if (r.nextFloat() >= rate * SeasonsConfig.get().runoffDryRate) return true;
 
-        // The whole top layer of this pond goes at once, so the water level drops evenly.
+        List<BlockPos> layer = topLayer(level, top, st, r);
+        if (layer != null) removeLayer(level, layer, st);
+        return true;
+    }
+
+    /** The whole top layer of a pond goes at once, so the water level drops evenly. Null = skip this time. */
+    private static List<BlockPos> topLayer(ServerLevel level, BlockPos top, SeasonState st, RandomSource r) {
         List<BlockPos> layer = new ArrayList<>();
         LongOpenHashSet seen = new LongOpenHashSet();
         ArrayDeque<BlockPos> q = new ArrayDeque<>();
@@ -355,14 +469,110 @@ public final class Runoff {
             }
         }
         // Big ponds get picked more often by the random column sim; even that out.
-        if (layer.size() > 64 && r.nextFloat() > 64f / layer.size()) return true;
+        if (layer.size() > 64 && r.nextFloat() > 64f / layer.size()) return null;
+        return layer;
+    }
+
+    private static void removeLayer(ServerLevel level, List<BlockPos> layer, SeasonState st) {
         for (BlockPos p : layer) {
-            BlockState s = level.getBlockState(p);
-            if (s.is(Blocks.WATER)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            if (level.getBlockState(p).is(Blocks.WATER)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             st.runoff.remove(p.asLong());
         }
         st.setDirty();
+    }
+
+    /**
+     * Meltwater piled up on a river or lake drains away downstream: toward the sea if the water
+     * connects to it, otherwise over the lowest point of the bank, where it runs on downhill as
+     * a new flood wave. The higher the water stands over its normal level, the faster it goes.
+     * Rain doesn't stop it. Returns true if a layer drained.
+     */
+    private static boolean drain(ServerLevel level, BlockPos top, SeasonState st, RandomSource r) {
+        float rate = SeasonsConfig.get().riverDrainRate;
+        if (rate <= 0) return false;
+        int head = 0;
+        BlockPos b = top;
+        while (head < 16 && (st.runoff.contains(b.asLong()) || st.streams.contains(b.asLong()))) {
+            head++;
+            b = b.below();
+        }
+        if (!level.getFluidState(b).is(FluidTags.WATER)) return false; // a pond in a hollow: it only soaks away
+        if (r.nextFloat() >= 0.05f * head * rate) return false;
+        Outlet o = outlet(level, top, b.getY());
+        if (o.none()) return false; // a closed lake: no way out but evaporation
+        List<BlockPos> layer = topLayer(level, top, st, r);
+        if (layer == null) return true;
+        removeLayer(level, layer, st);
+        if (o.sea()) {
+            drainedToSea += layer.size();
+            return true;
+        }
+        drainedDownstream += layer.size();
+        float units = layer.size() * UNITS_PER_BLOCK * 0.75f; // some soaks into the banks on the way
+        while (units > 0 && QUEUE.size() < QUEUE_LIMIT) {
+            QUEUE.add(new Parcel(o.x(), o.z(), Math.min(UNITS_PER_BLOCK, units)));
+            units -= UNITS_PER_BLOCK;
+        }
         return true;
+    }
+
+    /** Searches the connected water surface for the sea or the lowest place where water can spill out over the bank. */
+    private static Outlet outlet(ServerLevel level, BlockPos top, int waterY) {
+        long now = level.getGameTime();
+        long key = BlockPos.asLong(top.getX() >> 3, top.getY(), top.getZ() >> 3);
+        Outlet cached = OUTLETS.get(key);
+        if (cached != null && now - cached.time() < OUTLET_CACHE_TICKS) return cached;
+        if (OUTLETS.size() > 4096) OUTLETS.clear();
+
+        int topY = top.getY();
+        LongOpenHashSet seen = new LongOpenHashSet();
+        LongOpenHashSet land = new LongOpenHashSet();
+        ArrayDeque<long[]> q = new ArrayDeque<>();
+        q.add(new long[]{top.getX(), top.getZ()});
+        seen.add(BlockPos.asLong(top.getX(), 0, top.getZ()));
+        int bestX = 0, bestZ = 0, bestH = Integer.MAX_VALUE;
+        Outlet result = null;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        while (!q.isEmpty() && seen.size() < OUTLET_SEARCH) {
+            long[] c = q.poll();
+            int x = (int) c[0], z = (int) c[1];
+            m.set(x, waterY, z);
+            var biome = level.getBiome(m);
+            if (biome.is(BiomeTags.IS_OCEAN) || biome.is(BiomeTags.IS_DEEP_OCEAN) || biome.is(BiomeTags.IS_BEACH)) {
+                result = new Outlet(x, z, true, false, now);
+                break;
+            }
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                int nx = x + d.getStepX(), nz = z + d.getStepZ();
+                long nk = BlockPos.asLong(nx, 0, nz);
+                if (seen.contains(nk) || land.contains(nk) || !level.hasChunk(nx >> 4, nz >> 4)) continue;
+                m.set(nx, waterY, nz);
+                if (level.getFluidState(m).is(FluidTags.WATER)) {
+                    seen.add(nk);
+                    q.add(new long[]{nx, nz});
+                    continue;
+                }
+                land.add(nk);
+                // A bank the raised water reaches, with lower ground beyond it.
+                int sh = surface(level, nx, nz);
+                if (sh == Integer.MIN_VALUE || sh > topY) continue;
+                for (Direction e : Direction.Plane.HORIZONTAL) {
+                    int fx = nx + e.getStepX(), fz = nz + e.getStepZ();
+                    int fh = surface(level, fx, fz);
+                    if (fh == Integer.MIN_VALUE || fh >= sh || fh >= bestH) continue;
+                    m.set(fx, waterY, fz);
+                    if (level.getFluidState(m).is(FluidTags.WATER)) continue; // that's just the river again
+                    bestH = fh;
+                    bestX = fx;
+                    bestZ = fz;
+                }
+            }
+        }
+        if (result == null) {
+            result = bestH == Integer.MAX_VALUE ? new Outlet(0, 0, false, true, now) : new Outlet(bestX, bestZ, false, false, now);
+        }
+        OUTLETS.put(key, result);
+        return result;
     }
 
     /** Meltwater pond or stream cell next to this spot (keeps vanilla from turning our flows into permanent springs). */
@@ -378,7 +588,7 @@ public final class Runoff {
 
     public static String stats(ServerLevel level) {
         SeasonState st = SeasonState.get(level.getServer());
-        return String.format("Runoff: %d pooled blocks, %d stream springs, %d parcels queued",
-                st.runoff.size(), st.streams.size(), lastQueued);
+        return String.format("Runoff: %d pooled blocks, %d stream springs, %d parcels queued; drained %d to the sea, %d downstream",
+                st.runoff.size(), st.streams.size(), lastQueued, drainedToSea, drainedDownstream);
     }
 }

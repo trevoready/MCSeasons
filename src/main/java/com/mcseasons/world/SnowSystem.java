@@ -41,6 +41,7 @@ public final class SnowSystem {
             SnowColumn.addLayers(level, x, z, n);
             return;
         }
+        if (c.depth() == 0) Rubble.emerge(level, x, z); // avalanche debris left behind as the snow melted
         if (r.nextInt(3) == 0) Icicles.columnTick(level, c, r, cold); // icicles under this ledge grow or melt
         if (c.depth() > 0) {
             if (torchy && r.nextFloat() < 0.5f) {
@@ -90,6 +91,7 @@ public final class SnowSystem {
         int removed = c.removeLayers(level, layers);
         Runoff.add(level, c.x(), c.z(), removed); // the meltwater runs off downhill
         if (removed >= c.depth()) {
+            Rubble.emerge(level, c.x(), c.z());
             // Ground is bare again: buried grass can grow back.
             BlockState sup = level.getBlockState(c.support());
             BlockPos above = c.support().above();

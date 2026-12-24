@@ -1,6 +1,15 @@
 package com.mcseasons.season;
 
+import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.block.state.BlockState;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -33,6 +42,11 @@ public class SeasonState extends SavedData {
     /** Temporary springs feeding snowmelt streams down slopes. */
     public final LongOpenHashSet streams = new LongOpenHashSet();
 
+    /** Rot progress (0-1) of soaked wooden blocks. */
+    public final Long2FloatOpenHashMap rot = new Long2FloatOpenHashMap();
+    /** Avalanche debris buried in snow, per column (x, 0, z): comes out when the snow melts. */
+    public final Long2ObjectOpenHashMap<List<BlockState>> rubble = new Long2ObjectOpenHashMap<>();
+
     public int runoffCount() { return runoff.size() + streams.size(); }
 
     public static SeasonState get(MinecraftServer server) {
@@ -54,6 +68,25 @@ public class SeasonState extends SavedData {
         tag.putLongArray("dried", dried.toLongArray());
         tag.putLongArray("runoff", runoff.toLongArray());
         tag.putLongArray("streams", streams.toLongArray());
+        long[] rk = new long[rot.size()];
+        int[] rv = new int[rot.size()];
+        int i = 0;
+        for (var e : rot.long2FloatEntrySet()) {
+            rk[i] = e.getLongKey();
+            rv[i++] = Float.floatToIntBits(e.getFloatValue());
+        }
+        tag.putLongArray("rotPos", rk);
+        tag.putIntArray("rotVal", rv);
+        ListTag rl = new ListTag();
+        for (var e : rubble.long2ObjectEntrySet()) {
+            CompoundTag c = new CompoundTag();
+            c.putLong("p", e.getLongKey());
+            ListTag bl = new ListTag();
+            for (BlockState b : e.getValue()) bl.add(NbtUtils.writeBlockState(b));
+            c.put("b", bl);
+            rl.add(c);
+        }
+        tag.put("rubble", rl);
         return tag;
     }
 
@@ -72,6 +105,16 @@ public class SeasonState extends SavedData {
         for (long l : tag.getLongArray("dried")) s.dried.add(l);
         for (long l : tag.getLongArray("runoff")) s.runoff.add(l);
         for (long l : tag.getLongArray("streams")) s.streams.add(l);
+        long[] rk = tag.getLongArray("rotPos");
+        int[] rv = tag.getIntArray("rotVal");
+        for (int i = 0; i < Math.min(rk.length, rv.length); i++) s.rot.put(rk[i], Float.intBitsToFloat(rv[i]));
+        var blocks = BuiltInRegistries.BLOCK.asLookup();
+        for (Tag t : tag.getList("rubble", Tag.TAG_COMPOUND)) {
+            CompoundTag c = (CompoundTag) t;
+            List<BlockState> list = new ArrayList<>();
+            for (Tag b : c.getList("b", Tag.TAG_COMPOUND)) list.add(NbtUtils.readBlockState(blocks, (CompoundTag) b));
+            if (!list.isEmpty()) s.rubble.put(c.getLong("p"), list);
+        }
         return s;
     }
 }

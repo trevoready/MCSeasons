@@ -83,6 +83,7 @@ public final class SeasonsCommand {
                 st.dryStormTicks > 0 ? " (dry storm)" : "", AvalancheManager.activeCount()));
         say(c, "Flooded blocks " + st.flooded.size() + ", dried blocks " + st.dried.size());
         say(c, com.mcseasons.world.Runoff.stats(c.getSource().getLevel()));
+        say(c, com.mcseasons.world.WoodRot.stats(c.getSource().getLevel()));
         return 1;
     }
 

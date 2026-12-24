@@ -71,6 +71,12 @@ public final class SeasonsConfigScreen {
                 .setSaveConsumer(v -> c.corniceLayers = v).build());
         snow.addEntry(e.startIntSlider(t("Avalanche trigger (layers)"), c.avalancheTriggerLayers, 1, 64).setDefaultValue(d.avalancheTriggerLayers)
                 .setSaveConsumer(v -> c.avalancheTriggerLayers = v).build());
+        snow.addEntry(e.startFloatField(t("Avalanche tree-snapping force"), c.avalancheTreeForce).setDefaultValue(d.avalancheTreeForce)
+                .setMin(0).setMax(10000)
+                .setTooltip(t("Snow layers x speed at which an avalanche snaps trees and carries them off. Smaller ones are stopped by trees."))
+                .setSaveConsumer(v -> c.avalancheTreeForce = v).build());
+        snow.addEntry(bool(e, "Avalanche rubble", c.avalancheRubble, d.avalancheRubble,
+                "Trees and smashed blocks are buried in the avalanche deposit and left as rubble when it melts.", v -> c.avalancheRubble = v));
         snow.addEntry(e.startIntSlider(t("Torch melt light level"), c.torchMeltLight, 1, 15).setDefaultValue(d.torchMeltLight)
                 .setSaveConsumer(v -> c.torchMeltLight = v).build());
 
@@ -83,6 +89,18 @@ public final class SeasonsConfigScreen {
                 .setSaveConsumer(v -> c.meltwaterPerLayer = v).build());
         melt.addEntry(e.startFloatField(t("Pond drying speed"), c.runoffDryRate).setDefaultValue(d.runoffDryRate).setMin(0).setMax(20)
                 .setSaveConsumer(v -> c.runoffDryRate = v).build());
+        melt.addEntry(bool(e, "Floods wash things away", c.floodScour, d.floodScour,
+                "Running meltwater and rising rivers wash away snow and carry leaf piles to the shore.", v -> c.floodScour = v));
+        melt.addEntry(e.startFloatField(t("River drain speed"), c.riverDrainRate).setDefaultValue(d.riverDrainRate).setMin(0).setMax(20)
+                .setTooltip(t("How fast flooded rivers and lakes drain downstream toward the sea. Higher water drains faster."))
+                .setSaveConsumer(v -> c.riverDrainRate = v).build());
+        melt.addEntry(bool(e, "Wood rots in water", c.woodRot, d.woodRot,
+                "Flooded wood rots: planks fastest, logs slowly. Rotten wood crumbles if it stays wet.", v -> c.woodRot = v));
+        melt.addEntry(e.startFloatField(t("Wood rot speed"), c.woodRotRate).setDefaultValue(d.woodRotRate).setMin(0).setMax(50)
+                .setSaveConsumer(v -> c.woodRotRate = v).build());
+        melt.addEntry(bool(e, "Structures collapse", c.structuralCollapse, d.structuralCollapse,
+                "When rot or an avalanche takes out supports, what they held up falls. FULL_COLLAPSE also fails overlong spans.",
+                v -> c.structuralCollapse = v));
         melt.addEntry(e.startIntField(t("Max meltwater blocks"), c.maxRunoffBlocks).setDefaultValue(d.maxRunoffBlocks).setMin(0).setMax(500000)
                 .setSaveConsumer(v -> c.maxRunoffBlocks = v).build());
         melt.addEntry(e.startIntSlider(t("Runoff parcels per tick"), c.runoffParcelsPerTick, 0, 512).setDefaultValue(d.runoffParcelsPerTick)

@@ -2,6 +2,7 @@
   "values": [
     "#minecraft:impermeable",
     "#minecraft:leaves",
-    "minecraft:glass_pane"
+    "minecraft:glass_pane",
+    "mcseasons:rotten_wood"
   ]
 }
