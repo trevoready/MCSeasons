@@ -174,17 +174,18 @@ public final class SeasonsCommand {
     }
 
     /** Snow cover report around the source: depth spread and how many columns stick up like pillars. */
-    /** Snow depth (layers) of the 40 columns downwind of the caller, nearest first: shows the shape of drifts. */
+    /** Snow depth (layers) and surface height of the 40 columns downwind of the caller, nearest first: shows the shape of drifts. */
     private static int profile(CommandContext<CommandSourceStack> c) {
         ServerLevel level = c.getSource().getServer().overworld();
         double x = c.getSource().getPosition().x, z = c.getSource().getPosition().z;
         float s = SeasonClock.windStrength();
         double dx = s > 0.01f ? SeasonClock.windX / s : 1, dz = s > 0.01f ? SeasonClock.windZ / s : 0;
-        StringBuilder sb = new StringBuilder("Snow depth downwind (layers):");
+        StringBuilder sb = new StringBuilder("Snow depth downwind (layers@surface y):");
         for (int i = 0; i < 40; i++) {
             int bx = Mth.floor(x + dx * i), bz = Mth.floor(z + dz * i);
             if (!level.hasChunk(bx >> 4, bz >> 4)) break;
-            sb.append(' ').append(SnowColumn.of(level, bx, bz).depth());
+            SnowColumn col = SnowColumn.of(level, bx, bz);
+            sb.append(' ').append(col.depth()).append('@').append(col.surface() / 8);
         }
         say(c, sb.toString());
         return 1;

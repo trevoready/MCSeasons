@@ -216,7 +216,10 @@ public final class SnowReactor {
 
         int mass = c.removeLayers(level, Math.min(48, c.depth() - 1));
         if (mass <= 0) return false;
-        AvalancheManager.start(level, low.x(), low.z(), mass, downhill);
+        if (!AvalancheManager.start(level, low.x(), low.z(), mass, downhill)) {
+            SnowColumn.addLayers(level, c.x(), c.z(), mass); // too many running: put it back
+            return false;
+        }
         return true;
     }
 }

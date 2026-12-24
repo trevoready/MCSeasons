@@ -49,11 +49,13 @@ public final class AvalancheManager {
 
     public static int activeCount() { return ACTIVE.size(); }
 
-    public static void start(ServerLevel level, int x, int z, int mass, Direction dir) {
-        if (!SeasonsConfig.get().avalanches || ACTIVE.size() >= SeasonsConfig.get().maxActiveAvalanches) return;
+    /** Starts an avalanche carrying {@code mass} layers (taken from wherever it broke loose). Returns false if it can't start. */
+    public static boolean start(ServerLevel level, int x, int z, int mass, Direction dir) {
+        if (!SeasonsConfig.get().avalanches || ACTIVE.size() >= SeasonsConfig.get().maxActiveAvalanches) return false;
         ACTIVE.add(new Avalanche(level, x, z, mass, dir));
         level.playSound(null, new BlockPos(x, SnowColumn.of(level, x, z).baseY(), z),
                 SoundEvents.SNOW_BREAK, SoundSource.BLOCKS, 6f, 0.3f);
+        return true;
     }
 
     public static void tick(long gameTime) {
@@ -142,22 +144,10 @@ public final class AvalancheManager {
         }
     }
 
-    /** Dump the carried snow in a mound around where it stopped. */
+    /** Dump the carried snow where it stopped: it runs out into a cone at the snow's angle of repose. */
     private static void deposit(Avalanche a) {
         ServerLevel level = a.level;
-        int mass = a.mass;
-        int r = mass > 24 ? 2 : 1;
-        for (int pass = 0; pass < 6 && mass > 0; pass++) {
-            for (int dx = -r; dx <= r && mass > 0; dx++) {
-                for (int dz = -r; dz <= r && mass > 0; dz++) {
-                    if (Math.abs(dx) + Math.abs(dz) > r) continue;
-                    int amt = (dx == 0 && dz == 0) ? 4 : 2;
-                    int x = a.x + dx, z = a.z + dz;
-                    if (!level.hasChunk(x >> 4, z >> 4)) continue;
-                    mass -= SnowColumn.addLayers(level, x, z, Math.min(mass, amt));
-                }
-            }
-        }
+        SnowSystem.spill(level, a.x, a.z, a.mass, a.dir, level.random);
         level.playSound(null, new BlockPos(a.x, SnowColumn.of(level, a.x, a.z).baseY(), a.z),
                 SoundEvents.SNOW_PLACE, SoundSource.BLOCKS, 4f, 0.5f);
     }

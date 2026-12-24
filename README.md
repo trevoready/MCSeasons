@@ -36,7 +36,8 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - Disturbances can set off avalanches: a snowball hit, landing hard on snow, or an explosion's shockwave (which reaches about 3× the blast radius). Deep snow on a natural slope can break loose when shaken. Deeper snow, steeper slopes and harder hits make it more likely.
 - Torches (block light ≥ `torchMeltLight`) melt snow and stop it settling, so a line of torches keeps a path clear.
 - Still water freezes from the shore inward as **Thin Ice**, which thickens over time into vanilla ice (a boat highway). Sprinting on young thin ice cracks it.
-- Avalanche rule: snow that is `slideDifferenceLayers` taller than a neighbouring pile slides onto it. Large spills off natural slopes become avalanches, which run downhill, pick up snow, knock entities around, smash plants (and weak blocks, depending on the setting) and **stop at trees**.
+- Avalanche rule: snow that is `slideDifferenceLayers` taller than a neighbouring pile slides onto it. Large spills off natural slopes become avalanches, which run downhill, pick up snow, knock entities around, smash plants (and weak blocks, depending on the setting) and **stop at trees**. Where an avalanche stops, its snow runs out into a cone.
+- Snow that falls off a ledge or cliff runs down the pile at the bottom until the slope can hold it, so the foot of a cliff builds a cone of snow instead of a pillar. Snow that runs into water melts.
 
 **Spring**
 - Snow in direct sunlight melts quickly. The game casts a ray toward the sun, so snow in shade lasts much longer.
@@ -81,7 +82,7 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 - `/seasons avalanche <layers>`: release one in front of you
 - `/seasons simulate <columns>`: fast-forward the world simulation around you
 - `/seasons snowstats`: snow depth report around you (average and deepest columns, spikes)
-- `/seasons profile`: snow depth of the 40 columns downwind of you, to see the shape of a drift
+- `/seasons profile`: snow depth and surface height of the 40 columns downwind of you, to see the shape of a drift
 
 ## Building
 Gradle needs **JDK 25** to run (Loom 1.20). The mod itself targets Java 21.

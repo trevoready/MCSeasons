@@ -152,24 +152,74 @@ public final class SnowSystem {
 
         int removed = c.removeLayers(level, bestAmt);
         if (removed <= 0) return 0;
+        int drop = c.baseY() - bestN.baseY();
+        boolean avalanche = drop > 0 && !steep && removed >= cfg.avalancheTriggerLayers
+                && support.is(SeasonTags.AVALANCHE_TERRAIN) && cfg.avalanches;
+        if (avalanche && AvalancheManager.start(level, bestN.x(), bestN.z(), removed, best)) {
+            return removed; // the avalanche carries the snow and dumps it where it stops
+        }
+        if (drop >= 2) {
+            // Falling off a ledge: the snow runs down the pile below instead of stacking on one column.
+            int landed = spill(level, bestN.x(), bestN.z(), removed, best, r);
+            if (landed < removed) SnowColumn.addLayers(level, c.x(), c.z(), removed - landed);
+            if (landed > 0 && steep) level.playSound(null, bestN.support(), SoundEvents.SNOW_BREAK, SoundSource.BLOCKS, 1.2f, 0.7f);
+            return landed;
+        }
         int landed = SnowColumn.addLayers(level, bestN.x(), bestN.z(), removed);
         if (landed < removed) {
             // Couldn't land (fence, water...): put the rest back.
             SnowColumn.addLayers(level, c.x(), c.z(), removed - landed);
         }
-        int drop = c.baseY() - bestN.baseY();
-        if (drop > 0 && landed > 0) {
-            if (steep) {
-                level.playSound(null, bestN.support(), SoundEvents.SNOW_BREAK, SoundSource.BLOCKS, 1.2f, 0.7f);
-            } else if (landed >= cfg.avalancheTriggerLayers && support.is(SeasonTags.AVALANCHE_TERRAIN) && cfg.avalanches) {
-                AvalancheManager.start(level, bestN.x(), bestN.z(), landed, best);
-                return landed;
-            }
+        if (drop > 0 && landed > 0 && steep) {
+            level.playSound(null, bestN.support(), SoundEvents.SNOW_BREAK, SoundSource.BLOCKS, 1.2f, 0.7f);
         }
         // Small cascades: the pile we landed on may now be too tall as well.
         SnowColumn after = SnowColumn.of(level, bestN.x(), bestN.z());
         StructureLoad.check(level, after);
         if (depth < 3) landed += trySlide(level, after, r, depth + 1);
+        return landed;
+    }
+
+    /**
+     * Snow pouring off a ledge or cliff. Each couple of layers runs down the pile at the foot,
+     * always to the lowest neighbour, until the slope is gentle enough to hold it
+     * ({@code slideDifferenceLayers} per block), so the foot of a cliff builds a cone. It keeps
+     * a little momentum in the direction it fell. Returns how many layers landed.
+     */
+    static int spill(ServerLevel level, int x, int z, int layers, Direction dir, RandomSource r) {
+        int repose = Math.max(1, SeasonsConfig.get().slideDifferenceLayers);
+        int cap = SeasonsConfig.get().maxSnowDepthLayers * 2;
+        int landed = 0;
+        while (layers > 0) {
+            int parcel = Math.min(layers, 2);
+            layers -= parcel;
+            SnowColumn cur = SnowColumn.of(level, x, z);
+            for (int step = 0; step < 24; step++) {
+                SnowColumn next = null;
+                int bestScore = Integer.MIN_VALUE;
+                int start = r.nextInt(4);
+                for (int i = 0; i < 4; i++) {
+                    Direction d = Direction.from2DDataValue((start + i) & 3);
+                    int nx = cur.x() + d.getStepX(), nz = cur.z() + d.getStepZ();
+                    if (!level.hasChunk(nx >> 4, nz >> 4)) continue;
+                    SnowColumn n = SnowColumn.of(level, nx, nz);
+                    int diff = cur.surface() - n.surface();
+                    boolean tooSteep = diff >= repose || (diff >= 1 && cur.depth() >= cap);
+                    if (!tooSteep) continue;
+                    int score = diff + (d == dir ? 1 : 0);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        next = n;
+                    }
+                }
+                if (next == null) break;
+                cur = next;
+            }
+            int got = SnowColumn.addLayers(level, cur.x(), cur.z(), parcel);
+            if (got > 0) StructureLoad.check(level, SnowColumn.of(level, cur.x(), cur.z()));
+            landed += got;
+            if (got < parcel) break; // couldn't land (water, fence...): the caller puts the rest back
+        }
         return landed;
     }
 }
