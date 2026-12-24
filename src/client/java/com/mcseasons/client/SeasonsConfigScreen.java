@@ -53,6 +53,9 @@ public final class SeasonsConfigScreen {
         snow.addEntry(bool(e, "Unsupported snow falls", c.snowBlockGravity, d.snowBlockGravity,
                 "Dig under snow blocks and they fall like sand. Turn off to keep igloo roofs up.", v -> c.snowBlockGravity = v));
         snow.addEntry(bool(e, "Ice forms from the shore", c.ice, d.ice, "Thin ice that thickens into vanilla ice.", v -> c.ice = v));
+        snow.addEntry(bool(e, "Icicles", c.icicles, d.icicles, "Icicles grow under snowy ledges when sun or a warm house melts the snow.", v -> c.icicles = v));
+        snow.addEntry(e.startIntSlider(t("Icicle max length (blocks)"), c.icicleMaxLength, 1, 8).setDefaultValue(d.icicleMaxLength)
+                .setSaveConsumer(v -> c.icicleMaxLength = v).build());
         snow.addEntry(e.startFloatField(t("Snowfall rate"), c.snowRate).setDefaultValue(d.snowRate).setMin(0).setMax(10)
                 .setSaveConsumer(v -> c.snowRate = v).build());
         snow.addEntry(e.startIntSlider(t("Max snow depth (layers)"), c.maxSnowDepthLayers, 8, 128).setDefaultValue(d.maxSnowDepthLayers)

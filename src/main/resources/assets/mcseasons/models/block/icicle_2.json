@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "mcseasons:block/icicle_2",
+    "particle": "minecraft:block/ice"
+  }
+}

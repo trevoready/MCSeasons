@@ -37,9 +37,23 @@ public final class ModBlocks {
             .mapColor(MapColor.COLOR_BLACK)
             .randomTicks()));
 
+    public static final Block ICICLE = register("icicle", new IcicleBlock(BlockBehaviour.Properties.of()
+            .mapColor(MapColor.ICE)
+            .strength(0.2f)
+            .sound(SoundType.GLASS)
+            .noOcclusion()
+            .noCollission()
+            .dynamicShape()
+            .offsetType(BlockBehaviour.OffsetType.XZ)
+            .isViewBlocking((s, l, p) -> false)
+            .isSuffocating((s, l, p) -> false)
+            .pushReaction(PushReaction.DESTROY)
+            .randomTicks()));
+
     public static final Item LEAF_PILE_ITEM = item("leaf_pile", LEAF_PILE);
     public static final Item THIN_ICE_ITEM = item("thin_ice", THIN_ICE);
     public static final Item BURNED_SOIL_ITEM = item("burned_soil", BURNED_SOIL);
+    public static final Item ICICLE_ITEM = item("icicle", ICICLE);
 
     private static Block register(String name, Block block) {
         return Registry.register(BuiltInRegistries.BLOCK, ResourceLocation.fromNamespaceAndPath(SeasonsMod.MOD_ID, name), block);
@@ -56,6 +70,7 @@ public final class ModBlocks {
             e.accept(LEAF_PILE_ITEM);
             e.accept(THIN_ICE_ITEM);
             e.accept(BURNED_SOIL_ITEM);
+            e.accept(ICICLE_ITEM);
         });
     }
 }

@@ -41,6 +41,7 @@ public final class SnowSystem {
             SnowColumn.addLayers(level, x, z, n);
             return;
         }
+        if (r.nextInt(3) == 0) Icicles.columnTick(level, c, r, cold); // icicles under this ledge grow or melt
         if (c.depth() > 0) {
             if (torchy && r.nextFloat() < 0.5f) {
                 melt(level, c, 1, r);

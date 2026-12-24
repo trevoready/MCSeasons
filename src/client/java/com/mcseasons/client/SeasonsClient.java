@@ -28,6 +28,7 @@ public class SeasonsClient implements ClientModInitializer {
     public void onInitializeClient() {
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.LEAF_PILE, RenderType.cutoutMipped());
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.THIN_ICE, RenderType.translucent());
+        BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.ICICLE, RenderType.translucent());
 
         ColorProviderRegistry.BLOCK.register((state, level, pos, tint) ->
                 ClientColors.pileColor(state.getValue(LeafPileBlock.COLOR), pos), ModBlocks.LEAF_PILE);

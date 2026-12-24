@@ -38,6 +38,7 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - Still water freezes from the shore inward as **Thin Ice**, which thickens over time into vanilla ice (a boat highway). Sprinting on young thin ice cracks it.
 - Avalanche rule: snow that is `slideDifferenceLayers` taller than a neighbouring pile slides onto it. Large spills off natural slopes become avalanches, which run downhill, pick up snow, knock entities around, smash plants (and weak blocks, depending on the setting) and **stop at trees**. Where an avalanche stops, its snow runs out into a cone.
 - Snow that falls off a ledge or cliff runs down the pile at the bottom until the slope can hold it, so the foot of a cliff builds a cone of snow instead of a pillar. Snow that runs into water melts.
+- **Icicles** grow under snowy ledges and eaves when meltwater drips off the edge and refreezes: low winter sun on the snow, or a lit (heated) building, while the air is below freezing. They form only on outside edges, never on ceilings, grow up to `icicleMaxLength` blocks and use up snow from the ledge as they grow. In a thaw, or near torches, they drip away, and big ones can snap off. Breaking the ledge, shooting an icicle or brushing past it knocks it down; falling icicles hurt whatever is below and shatter on landing.
 
 **Spring**
 - Snow in direct sunlight melts quickly. The game casts a ray toward the sun, so snow in shade lasts much longer.
@@ -69,7 +70,8 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 | `slideDifferenceLayers` | 2 | How much taller a pile must be than its neighbour before it slides |
 | `slantedPrecipitation`, `windParticles` | true | Client visuals: rain and snow slant, blowing leaves and blowing snow |
 | `snowBlockGravity` | true | Snow blocks with nothing under them fall when something nearby changes |
-| `controlWeather`, `leaves`, `snowAccumulation`, `windDrifts`, `avalanches`, `ice`, `wildfires`, `blizzardDamage`, `winterDormancy`, `seasonalColors` | true | Turn individual features on or off |
+| `icicleMaxLength` | 3 | Longest an icicle grows, in blocks |
+| `controlWeather`, `leaves`, `snowAccumulation`, `windDrifts`, `avalanches`, `ice`, `icicles`, `wildfires`, `blizzardDamage`, `winterDormancy`, `seasonalColors` | true | Turn individual features on or off |
 
 `/seasons config` lists every setting.
 

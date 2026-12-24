@@ -51,6 +51,8 @@ public class SeasonsConfig {
     /** Snow blocks and layers with nothing under them fall when something nearby changes. */
     public boolean snowBlockGravity = true;
     public boolean ice = true;
+    /** Icicles grow under snowy ledges when sun or heat melts the snow in freezing air. */
+    public boolean icicles = true;
     public boolean wildfires = true;
     public boolean blizzardDamage = true;
     public boolean winterDormancy = true;
@@ -74,6 +76,8 @@ public class SeasonsConfig {
     public int maxActiveAvalanches = 4;
     /** Block light at or above this melts snow and stops it settling (torches). */
     public int torchMeltLight = 10;
+    /** Longest an icicle grows, in blocks. */
+    public int icicleMaxLength = 3;
 
     // --- Leaves ---
     public float leafRate = 1.0f;
