@@ -124,16 +124,28 @@ public final class WeatherController {
         }
     }
 
+    /** Dry lightning: of a few candidate strikes, the driest spot is the one that catches. */
     private static void dryLightning(ServerLevel level, ServerPlayer p, RandomSource r) {
-        int x = p.getBlockX() + r.nextInt(129) - 64;
-        int z = p.getBlockZ() + r.nextInt(129) - 64;
-        if (!level.hasChunk(x >> 4, z >> 4)) return;
-        BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+        BlockPos pos = null;
+        float best = -1;
+        for (int i = 0; i < 4; i++) {
+            int x = p.getBlockX() + r.nextInt(129) - 64;
+            int z = p.getBlockZ() + r.nextInt(129) - 64;
+            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            BlockPos c = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+            float d = com.mcseasons.world.FireSystem.dryness(level, c);
+            if (d > best) {
+                best = d;
+                pos = c;
+            }
+        }
+        if (pos == null) return;
         LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
         if (bolt == null) return;
         bolt.moveTo(Vec3.atBottomCenterOf(pos));
         level.addFreshEntity(bolt);
-        if (level.getBlockState(pos).isAir() && BaseFireBlock.canBePlacedAt(level, pos, net.minecraft.core.Direction.UP)) {
+        if (r.nextFloat() < best && level.getBlockState(pos).isAir()
+                && BaseFireBlock.canBePlacedAt(level, pos, net.minecraft.core.Direction.UP)) {
             level.setBlockAndUpdate(pos, BaseFireBlock.getState(level, pos));
         }
     }

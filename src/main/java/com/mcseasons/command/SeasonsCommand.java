@@ -82,6 +82,7 @@ public final class SeasonsCommand {
                 st.windStrength, windDeg < 0 ? windDeg + 360 : windDeg, st.storm,
                 st.dryStormTicks > 0 ? " (dry storm)" : "", AvalancheManager.activeCount()));
         say(c, "Flooded blocks " + st.flooded.size() + ", dried blocks " + st.dried.size());
+        say(c, com.mcseasons.world.Runoff.stats(c.getSource().getLevel()));
         return 1;
     }
 
@@ -153,12 +154,12 @@ public final class SeasonsCommand {
     }
 
     private static int avalanche(CommandContext<CommandSourceStack> c) {
-        ServerPlayer p = c.getSource().getPlayer();
-        if (p == null) return 0;
-        Direction dir = p.getDirection();
+        // Works from a player or from /execute positioned ... rotated ... (consoles, command blocks).
+        Direction dir = Direction.fromYRot(c.getSource().getRotation().y);
         int layers = IntegerArgumentType.getInteger(c, "layers");
-        int x = Mth.floor(p.getX()) + dir.getStepX() * 2, z = Mth.floor(p.getZ()) + dir.getStepZ() * 2;
-        AvalancheManager.start(c.getSource().getServer().overworld(), x, z, layers, dir);
+        var pos = c.getSource().getPosition();
+        int x = Mth.floor(pos.x) + dir.getStepX() * 2, z = Mth.floor(pos.z) + dir.getStepZ() * 2;
+        AvalancheManager.start(c.getSource().getLevel(), x, z, layers, dir);
         say(c, "Avalanche released toward " + dir.getName());
         return 1;
     }

@@ -39,6 +39,7 @@ public class SeasonsMod implements ModInitializer {
                 sender.sendPacket(WeatherController.payload()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             AvalancheManager.clear();
+            com.mcseasons.world.Runoff.clear();
             StructureLoad.clear();
             com.mcseasons.world.SnowReactor.clear();
             PlayerClimate.clear();

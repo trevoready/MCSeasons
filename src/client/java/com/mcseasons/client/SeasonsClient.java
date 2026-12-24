@@ -77,6 +77,7 @@ public class SeasonsClient implements ClientModInitializer {
         ClientWind.tick();
         WindParticles.tick(mc);
         BlizzardParticles.tick(mc);
+        MeltDrips.tick(mc);
 
         // Leaf/grass colours are baked into chunk meshes, so rebuild them when the colours shift.
         int key = ClientColors.colorKey();

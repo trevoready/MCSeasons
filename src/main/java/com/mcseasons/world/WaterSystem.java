@@ -51,6 +51,7 @@ public final class WaterSystem {
             return;
         }
 
+        if (!cold && s.is(Blocks.WATER) && Runoff.dry(level, pos, r)) return; // meltwater ponds soak away
         if (isSurfaceWater(level, pos)) {
             if (cold && cfg.ice) {
                 tryFreeze(level, pos, biome.value(), r);

@@ -36,17 +36,32 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - Disturbances can set off avalanches: a snowball hit, landing hard on snow, or an explosion's shockwave (which reaches about 3× the blast radius). Deep snow on a natural slope can break loose when shaken. Deeper snow, steeper slopes and harder hits make it more likely.
 - Torches (block light ≥ `torchMeltLight`) melt snow and stop it settling, so a line of torches keeps a path clear.
 - Still water freezes from the shore inward as **Thin Ice**, which thickens over time into vanilla ice (a boat highway). Sprinting on young thin ice cracks it.
-- Avalanche rule: snow that is `slideDifferenceLayers` taller than a neighbouring pile slides onto it. Large spills off natural slopes become avalanches, which run downhill, pick up snow, knock entities around, smash plants (and weak blocks, depending on the setting) and **stop at trees**. Where an avalanche stops, its snow runs out into a cone.
+- Avalanche rule: snow that is `slideDifferenceLayers` taller than a neighbouring pile slides onto it. Large spills off natural slopes become avalanches. Where an avalanche stops, its snow runs out into a cone.
+- **Avalanches have speed.** They pick up speed on steep slopes and snow as they go, and a big one runs out 20-odd blocks across flat ground at the bottom before friction stops it. They knock entities around (harder the bigger and faster they are).
+  - **Trees:** an avalanche can't go through a trunk. Trees beside its path brake it, and snow piles up behind them; a stand of trees stops it.
+  - **What breaks:** plants always go. Glass and leaves go unless `snowDestruction` is `OFF`. With `FULL_COLLAPSE`, a big, fast avalanche flattens wood, wool and other soft building blocks.
+  - **Hard blocks:** stone, cobblestone, bricks, deepslate, iron and anything else with blast resistance 6 or more never break. A wall or wedge of them turns an avalanche aside or stops it, so build one uphill of a house.
+  - **Snow sheds:** a hard roof over a path or building, in line with the slope, lets avalanches run over the top. Only what is out in the open at snow level gets hit; anyone underneath is safe.
+  - Start one yourself with `/seasons avalanche <layers>` (works from `/execute positioned … rotated …` too).
 - Snow that falls off a ledge or cliff runs down the pile at the bottom until the slope can hold it, so the foot of a cliff builds a cone of snow instead of a pillar. Snow that runs into water melts.
 - **Icicles** grow under snowy ledges and eaves when meltwater drips off the edge and refreezes: low winter sun on the snow, or a lit (heated) building, while the air is below freezing. They form only on outside edges, never on ceilings, grow up to `icicleMaxLength` blocks and use up snow from the ledge as they grow. In a thaw, or near torches, they drip away, and big ones can snap off. Breaking the ledge, shooting an icicle or brushing past it knocks it down; falling icicles hurt whatever is below and shatter on landing.
 
 **Spring**
 - Snow in direct sunlight melts quickly. The game casts a ray toward the sun, so snow in shade lasts much longer.
-- Melted snow feeds the water balance, so rivers rise. A snow block melting in a hollow (for example the bottom of an avalanche pile) becomes a pond.
+- Roofs and ledges drip as their snow melts: off the underside of overhangs and over the lip of every edge (client particles).
+- **Snowmelt runoff.** Every melted layer of snow becomes meltwater (`meltwaterPerLayer`, default half a layer's worth, because snow is mostly air) that runs downhill along the ground, under the snowpack, off roofs and down mountainsides:
+  - **Streams:** where enough water keeps passing the same spot on natural ground, a stream appears and cascades down the slope. Streams dry up within a minute or so of the melt stopping.
+  - **Valleys and hollows** fill from the bottom up into ponds. When a pond is full it spills over its lowest edge and the water runs on downhill, so chains of hollows fill one after another. Avalanche piles in hollows melt into ponds this way.
+  - **Rivers and lakes** that meltwater reaches rise by up to `maxRiverRise` blocks and flood their banks. Water reaching the sea is gone. Anything left over soaks in and raises the water balance, so rivers everywhere rise in a big melt.
+  - **Drying:** meltwater ponds and floods soak away and evaporate a layer at a time: slowly in spring, fastest in summer sun, faster on soil and sand than on rock, and not at all while it rains.
+  - **Gutters:** water on roofs, paths and floors drains away instead of pooling; only real ground (dirt, stone, sand, gravel, clay, farmland) holds a pond.
+  - Meltwater never turns into permanent springs: vanilla's infinite-water rule is switched off next to it, so everything it made dries up again.
 
 **Summer**
 - In dry spells, small ponds dry up completely, rivers drop up to `maxRiverDrop` blocks, farmland away from water dries out, and grass turns yellow.
-- Dry thunderstorms (wind and lightning, no rain) start fires. Fire spreads downwind across grass and leaves **Burned Soil**, and stops when it reaches water or when it rains.
+- Dry thunderstorms (wind and lightning, no rain) start fires; lightning catches best on the driest ground. Fire spreads downwind across grass and leaves **Burned Soil**, and stops when it reaches water or when it rains.
+- **Dryness is local.** How readily a spot burns depends on the season (summer worst, then autumn), the water balance, days since rain, the biome (savanna and badlands burn more, cold and jungle biomes less) and open sun. Snow, streams, ponds, floods or lakes within a few blocks make ground hard to light, so meltwater country stays green while dry hillsides burn.
+- **Crown fires:** in very dry, windy weather, flames leap 2–4 blocks downwind through the treetops, so forest fires outrun the ground fire.
 - Burned Soil sprouts saplings by itself, saplings on it grow several times faster, and it slowly turns back into grass.
 
 Storms of any season push players around in the open and can strip leaves off trees.
@@ -71,6 +86,11 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 | `slantedPrecipitation`, `windParticles` | true | Client visuals: rain and snow slant, blowing leaves and blowing snow |
 | `snowBlockGravity` | true | Snow blocks with nothing under them fall when something nearby changes |
 | `icicleMaxLength` | 3 | Longest an icicle grows, in blocks |
+| `meltRunoff` | true | Melting snow runs off as streams and fills valleys and river banks (off: it only raises the water balance) |
+| `meltwaterPerLayer` | 0.5 | Water units per melted snow layer (8 units = 1 block of water) |
+| `runoffDryRate` | 1.0 | How fast meltwater ponds and floods dry up |
+| `maxRunoffBlocks` | 20000 | Cap on meltwater pond and stream blocks |
+| `runoffParcelsPerTick` | 48 | Performance: meltwater traced downhill per tick |
 | `controlWeather`, `leaves`, `snowAccumulation`, `windDrifts`, `avalanches`, `ice`, `icicles`, `wildfires`, `blizzardDamage`, `winterDormancy`, `seasonalColors` | true | Turn individual features on or off |
 
 `/seasons config` lists every setting.
@@ -96,5 +116,5 @@ gradlew runClient    # dev client
 
 ## How it works
 Weather acts on every ticking chunk in the overworld, the same chunks vanilla random-ticks (`ServerLevelMixin` → `WorldSim`), a few random columns per chunk per tick. The cost scales with the loaded area and is set by `columnsPerChunkPerTick`.
-Every water change it makes is recorded in world data (`SeasonState.flooded` / `dried`), so floods recede and droughts end cleanly.
+Every water change it makes is recorded in world data (`SeasonState.flooded` / `dried` / `runoff` / `streams`), so floods recede and droughts end cleanly. Snowmelt is traced downhill as parcels of water (`Runoff`), a capped number per tick.
 Biome temperature is shifted by season (`BiomeMixin`), which makes vanilla snowfall and rain follow the seasons too.

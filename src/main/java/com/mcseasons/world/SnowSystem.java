@@ -74,12 +74,13 @@ public final class SnowSystem {
         }
     }
 
-    /** Melt from the top. Every layer becomes water; a melting block in a hollow becomes a pond. */
+    /** Melt from the top. Every layer becomes meltwater that runs off downhill (see Runoff). */
     static void melt(ServerLevel level, SnowColumn c, int layers, RandomSource r) {
         BlockPos top = new BlockPos(c.x(), c.topSnowY(), c.z());
         BlockState s = level.getBlockState(top);
         SeasonState st = SeasonState.get(level.getServer());
-        if (s.is(Blocks.SNOW_BLOCK) && SeasonsConfig.get().waterEnabled() && enclosed(level, top)
+        // With runoff on, meltwater finds hollows by itself (Runoff); this shortcut is for runoff off.
+        if (!SeasonsConfig.get().meltRunoff && s.is(Blocks.SNOW_BLOCK) && SeasonsConfig.get().waterEnabled() && enclosed(level, top)
                 && st.flooded.size() < SeasonsConfig.get().maxFloodBlocks) {
             level.setBlockAndUpdate(top, Blocks.WATER.defaultBlockState());
             st.flooded.add(top.asLong());
@@ -87,7 +88,7 @@ public final class SnowSystem {
             return;
         }
         int removed = c.removeLayers(level, layers);
-        WeatherController.addMeltwater(level.getServer(), removed);
+        Runoff.add(level, c.x(), c.z(), removed); // the meltwater runs off downhill
         if (removed >= c.depth()) {
             // Ground is bare again: buried grass can grow back.
             BlockState sup = level.getBlockState(c.support());

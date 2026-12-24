@@ -8,6 +8,8 @@
     "BlockStateBaseMixin",
     "ExplosionMixin",
     "FireBlockMixin",
+    "FlowingFluidInvoker",
+    "FlowingFluidMixin",
     "LevelChunkMixin",
     "PlayerMixin",
     "SaplingBlockMixin",

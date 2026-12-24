@@ -88,6 +88,16 @@ public class SeasonsConfig {
     public int maxRiverDrop = 2;
     /** Water bodies smaller than this (surface blocks) dry up completely in a drought. */
     public int smallPondSize = 48;
+    /** Melting snow runs downhill as streams and pools in valleys and on river banks. */
+    public boolean meltRunoff = true;
+    /** Water units (8 = one block) each melted snow layer makes. Real snow is mostly air: 0.3-0.5 looks right. */
+    public float meltwaterPerLayer = 0.5f;
+    /** Cap on meltwater pond and stream blocks in the world. */
+    public int maxRunoffBlocks = 20000;
+    /** Performance: meltwater parcels traced downhill per tick. */
+    public int runoffParcelsPerTick = 48;
+    /** How fast meltwater ponds soak away and evaporate (1 = normal). */
+    public float runoffDryRate = 1.0f;
 
     // --- Survival ---
     public float blizzardHungerMultiplier = 2.0f;

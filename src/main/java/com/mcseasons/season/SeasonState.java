@@ -28,6 +28,12 @@ public class SeasonState extends SavedData {
     public final LongOpenHashSet flooded = new LongOpenHashSet();
     /** Water blocks we removed in droughts, restored when it rains. */
     public final LongOpenHashSet dried = new LongOpenHashSet();
+    /** Snowmelt pooled in hollows, valleys and on flooded river banks. */
+    public final LongOpenHashSet runoff = new LongOpenHashSet();
+    /** Temporary springs feeding snowmelt streams down slopes. */
+    public final LongOpenHashSet streams = new LongOpenHashSet();
+
+    public int runoffCount() { return runoff.size() + streams.size(); }
 
     public static SeasonState get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "mcseasons");
@@ -46,6 +52,8 @@ public class SeasonState extends SavedData {
         tag.putInt("dryStormTicks", dryStormTicks);
         tag.putLongArray("flooded", flooded.toLongArray());
         tag.putLongArray("dried", dried.toLongArray());
+        tag.putLongArray("runoff", runoff.toLongArray());
+        tag.putLongArray("streams", streams.toLongArray());
         return tag;
     }
 
@@ -62,6 +70,8 @@ public class SeasonState extends SavedData {
         s.dryStormTicks = tag.getInt("dryStormTicks");
         for (long l : tag.getLongArray("flooded")) s.flooded.add(l);
         for (long l : tag.getLongArray("dried")) s.dried.add(l);
+        for (long l : tag.getLongArray("runoff")) s.runoff.add(l);
+        for (long l : tag.getLongArray("streams")) s.streams.add(l);
         return s;
     }
 }
