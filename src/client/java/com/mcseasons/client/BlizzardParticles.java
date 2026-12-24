@@ -3,6 +3,8 @@ package com.mcseasons.client;
 import com.mcseasons.ModParticles;
 import com.mcseasons.config.SeasonsConfig;
 import com.mcseasons.season.SeasonClock;
+import com.mcseasons.weather.WindField;
+import com.mcseasons.world.SnowDrift;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -17,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Blowing snow around the camera: dense sideways streaks during blizzards, and low drift
- * skimming off exposed snow whenever the wind is strong in cold weather.
+ * skimming off exposed snow in gusts, matching where the server moves snow.
  */
 public final class BlizzardParticles {
     private BlizzardParticles() {}
@@ -49,10 +51,11 @@ public final class BlizzardParticles {
             }
         }
 
-        // Ground drift: wind lifting snow off the surface.
-        if (wind > 0.45f) {
-            int n = (int) (24 * (wind - 0.3f));
-            for (int i = 0; i < n; i++) {
+        // Ground drift: streamers of snow skimming off exposed snow in the gusts. Cold powder
+        // goes in a breeze, wet snow needs a gale, and behind walls the air is too calm.
+        if (wind > 0.2f) {
+            float thr = SnowDrift.THRESHOLD * SnowDrift.stickiness(level, camPos);
+            for (int i = 0; i < 48; i++) {
                 int x = camPos.getX() + r.nextInt(33) - 16;
                 int z = camPos.getZ() + r.nextInt(33) - 16;
                 int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
@@ -65,6 +68,9 @@ public final class BlizzardParticles {
                     s = level.getBlockState(m);
                     if (!s.is(Blocks.SNOW)) continue;
                 }
+                float shelter = ClientAir.shelter(level, x + 0.5, z + 0.5, ClientAir.groundY(level, x, z));
+                float push = wind * ClientAir.gust(level, x, z) * WindField.heightFactor(0) * (1 - 0.85f * shelter);
+                if (push < thr || r.nextFloat() > (push - thr) * 4f) continue;
                 double y = s.is(Blocks.SNOW) && m.getY() == top ? top + s.getValue(SnowLayerBlock.LAYERS) / 8.0 : top;
                 level.addParticle(ModParticles.BLOWING_SNOW, x + r.nextDouble(), y + 0.05, z + r.nextDouble(), 0, 0, 0);
             }

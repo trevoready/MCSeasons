@@ -6,6 +6,7 @@ import com.mcseasons.season.SeasonClock;
 import com.mcseasons.season.SeasonState;
 import com.mcseasons.weather.WeatherController;
 import com.mcseasons.world.AvalancheManager;
+import com.mcseasons.world.SnowColumn;
 import com.mcseasons.world.WorldSim;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.FloatArgumentType;
@@ -54,6 +55,7 @@ public final class SeasonsCommand {
                         .then(Commands.argument("columns", IntegerArgumentType.integer(1, 2_000_000))
                                 .executes(SeasonsCommand::simulate)))
                 .then(Commands.literal("snowstats").requires(s -> s.hasPermission(2)).executes(SeasonsCommand::snowStats))
+                .then(Commands.literal("profile").requires(s -> s.hasPermission(2)).executes(SeasonsCommand::profile))
                 .then(Commands.literal("config").requires(s -> s.hasPermission(2))
                         .executes(SeasonsCommand::listConfig)
                         .then(Commands.argument("key", StringArgumentType.word())
@@ -172,6 +174,22 @@ public final class SeasonsCommand {
     }
 
     /** Snow cover report around the source: depth spread and how many columns stick up like pillars. */
+    /** Snow depth (layers) of the 40 columns downwind of the caller, nearest first: shows the shape of drifts. */
+    private static int profile(CommandContext<CommandSourceStack> c) {
+        ServerLevel level = c.getSource().getServer().overworld();
+        double x = c.getSource().getPosition().x, z = c.getSource().getPosition().z;
+        float s = SeasonClock.windStrength();
+        double dx = s > 0.01f ? SeasonClock.windX / s : 1, dz = s > 0.01f ? SeasonClock.windZ / s : 0;
+        StringBuilder sb = new StringBuilder("Snow depth downwind (layers):");
+        for (int i = 0; i < 40; i++) {
+            int bx = Mth.floor(x + dx * i), bz = Mth.floor(z + dz * i);
+            if (!level.hasChunk(bx >> 4, bz >> 4)) break;
+            sb.append(' ').append(SnowColumn.of(level, bx, bz).depth());
+        }
+        say(c, sb.toString());
+        return 1;
+    }
+
     private static int snowStats(CommandContext<CommandSourceStack> c) {
         ServerLevel level = c.getSource().getServer().overworld();
         int cx = Mth.floor(c.getSource().getPosition().x), cz = Mth.floor(c.getSource().getPosition().z);

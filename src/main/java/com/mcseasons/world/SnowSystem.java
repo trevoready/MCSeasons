@@ -35,6 +35,12 @@ public final class SnowSystem {
                 || level.getBrightness(LightLayer.BLOCK, new BlockPos(x, c.surfaceBlockY(), z)) >= cfg.torchMeltLight;
         float wind = SeasonClock.windStrength();
 
+        if (c.depth() > 0 && SnowColumn.passable(level.getBlockState(c.support()))) {
+            // Snow left hanging over a gap (something below it was taken away): it drops down.
+            int n = c.removeLayers(level, c.depth());
+            SnowColumn.addLayers(level, x, z, n);
+            return;
+        }
         if (c.depth() > 0) {
             if (torchy && r.nextFloat() < 0.5f) {
                 melt(level, c, 1, r);
@@ -47,14 +53,7 @@ public final class SnowSystem {
                 if (r.nextFloat() < chance) melt(level, c, sun && r.nextInt(3) == 0 ? 2 : 1, r);
                 return;
             }
-            if (cfg.windDrifts && wind > 0.45f && r.nextFloat() < (wind - 0.4f) * 0.8f
-                    && WindTransport.isExposed(level, x, z, c.surfaceBlockY()) && WindTransport.budget()) {
-                if (c.removeLayers(level, 1) > 0) {
-                    level.sendParticles(ModParticles.BLOWING_SNOW, x + 0.5, c.surfaceBlockY() + 0.2, z + 0.5, 6, 0.4, 0.05, 0.4, 0);
-                    WindTransport.carry(level, x, z, r);
-                }
-                return;
-            }
+            if (cfg.windDrifts && SnowDrift.scour(level, c, r)) return;
             if (r.nextInt(3) == 0) trySlide(level, c, r, 0);
         }
 
@@ -62,8 +61,8 @@ public final class SnowSystem {
         if (snowing && !torchy && cfg.snowAccumulation) {
             float chance = 0.3f * cfg.snowRate * (WeatherController.isBlizzard(level) ? 3f : 1f);
             if (r.nextFloat() >= chance) return;
-            if (cfg.windDrifts && wind > 0.35f && r.nextFloat() < wind * 0.6f && WindTransport.budget()) {
-                WindTransport.carry(level, x, z, r);
+            if (cfg.windDrifts && wind > 0.1f && WindTransport.budget()) {
+                SnowDrift.snowfall(level, x, z, r); // comes down at a slant and drifts
                 return;
             }
             if (c.depth() < cfg.maxSnowDepthLayers && c.addLayer(level)) {

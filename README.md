@@ -24,7 +24,12 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - Nothing in `#mcseasons:winter_dormant` grows (crops, saplings, cane, cactus, ...), unless block light is at least `greenhouseLight` (a greenhouse).
 - Snow builds up in layers and then becomes snow blocks. Its load is checked against the roof underneath (see `snowDestruction`).
 - Steep (stair) roofs shed their snow over the edge. Flat roofs and ledges hold up to `corniceLayers` first.
-- Wind strips snow off open ground and builds drifts in the lee of walls, up to the height of the wall.
+- Snow drifts work like the leaves, with the same gusty wind:
+  - **Falling snow** comes down at a slant in wind. A flake that hits a wall drops at its foot; one skimming over a wall drops into the calm air behind it. Tree crowns catch some.
+  - **Loose snow** bounces along the ground in gusts and stops in lulls, against steps and walls, and in hollows, so trenches and dug paths fill back in. In blizzards, stripped snow is lifted and blown further.
+  - **Drifts:** behind a wall, hedge or ridge, a drift builds up to the obstacle's top and tapers downwind at about 1 in 6, out to six times its height. Once a drift is full, snow skims over it and carries on. Lee slopes get loaded and windward slopes get stripped; in front of walls, snow builds a ramp.
+  - **Wet snow:** cold powder blows in a breeze, but wet snow near melting needs a gale, and wind-packed snow blocks need more wind than loose layers.
+  - Snow that lands on open water melts into it.
 - Blizzards freeze exposed players (frost overlay plus heart damage) and double hunger. Leather armour or a nearby fire, lit campfire, furnace or lava protects you.
 - The snowpack reacts: dig into a drift, blow it up, or remove the block holding it, and the taller snow around the gap slumps in over a few seconds.
 - Unsupported snow falls: dig out the bottom of a snow stack, tunnel into a drift or undercut a snowy ledge, and the snow blocks above drop like sand (setting `snowBlockGravity`; turn it off to keep snow-block roofs like igloos up).
@@ -47,7 +52,7 @@ Storms of any season push players around in the open and can strip leaves off tr
 **Wind visuals (client)**
 - Rain and snow slant with the wind: the top of each streak sits upwind, and the angle grows with wind strength.
 - Leaf particles fall like real leaves: most swing side to side like a pendulum, dropping fastest mid-swing and almost hanging at the ends; some tumble end over end. They ride the gusts, swirl in the calm behind walls, flicker as they turn over, skitter along the ground in gusts, and float on water. Each leaf takes the colour of the tree or pile it came from.
-- Blizzards fill the air with snow streaking sideways in the wind. In any strong cold wind, snow skims off exposed snow cover in low hops (ground drift).
+- Blizzards fill the air with snow streaking sideways in the gusts. Snow skims off exposed snow cover in low hops (ground drift) wherever the gusts are strong enough to move it. Behind walls the air goes calm and the snow swirls.
 
 ## Settings
 Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https://modrinth.com/mod/modmenu) and [Cloth Config](https://modrinth.com/mod/cloth-config), both optional), with `/seasons config <key> <value>`, or by editing `config/mcseasons.json`. On a multiplayer server, world settings come from the server's config; only the Visuals settings apply on your own machine.
@@ -76,6 +81,7 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 - `/seasons avalanche <layers>`: release one in front of you
 - `/seasons simulate <columns>`: fast-forward the world simulation around you
 - `/seasons snowstats`: snow depth report around you (average and deepest columns, spikes)
+- `/seasons profile`: snow depth of the 40 columns downwind of you, to see the shape of a drift
 
 ## Building
 Gradle needs **JDK 25** to run (Loom 1.20). The mod itself targets Java 21.

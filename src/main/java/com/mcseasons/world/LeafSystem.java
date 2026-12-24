@@ -301,17 +301,8 @@ public final class LeafSystem {
 
     // ------------------------------------------------------------------ terrain
 
-    /** Top of the real ground in a column (first air above it): ignores leaves, leaf piles and snow. */
     static int groundY(ServerLevel level, int x, int z) {
-        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
-        int minY = level.getMinBuildHeight();
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
-        while (y > minY) {
-            BlockState s = level.getBlockState(m);
-            if (!SnowColumn.isSnow(s) && !s.is(ModBlocks.LEAF_PILE)) break;
-            m.setY(--y);
-        }
-        return y + 1;
+        return Terrain.groundY(level, x, z);
     }
 
     /** The topmost leaf pile stacked on the ground at g, or null. */
@@ -343,20 +334,7 @@ public final class LeafSystem {
      * the column is exposed.
      */
     static int leeTop(ServerLevel level, int x, int z, double dx, double dz, int g) {
-        int best = Integer.MIN_VALUE;
-        int sideX = (int) Math.round(-dz), sideZ = (int) Math.round(dx);
-        if (sideX == 0 && sideZ == 0) sideX = 1;
-        for (int k = 1; k <= 8; k++) {
-            int ux = Mth.floor(x + 0.5 - dx * k);
-            int uz = Mth.floor(z + 0.5 - dz * k);
-            if (!level.hasChunk(ux >> 4, uz >> 4)) continue;
-            int h = groundY(level, ux, uz);
-            if (h - g < 2 || k > 3 * (h - g) || h <= best) continue;
-            int side = Math.max(groundY(level, ux + sideX, uz + sideZ), groundY(level, ux - sideX, uz - sideZ));
-            int top = Math.min(h, side);
-            if (top - g >= 2 && k <= 3 * (top - g)) best = Math.max(best, top);
-        }
-        return best;
+        return Terrain.scanUpwind(level, x, z, dx, dz, g, 2, 3, 8, (top, k) -> top);
     }
 
     /** Corners and hollows hold leaves whatever the wind does. */
