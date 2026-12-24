@@ -9,7 +9,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import com.mcseasons.ModParticles;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -20,6 +23,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -29,6 +33,8 @@ import org.jetbrains.annotations.Nullable;
 public class LeafPileBlock extends Block {
     public static final MapCodec<LeafPileBlock> CODEC = simpleCodec(LeafPileBlock::new);
     public static final IntegerProperty LAYERS = BlockStateProperties.LAYERS;
+    /** Colour of the top layer: which tree it came from, browning with age. */
+    public static final EnumProperty<LeafColor> COLOR = EnumProperty.create("color", LeafColor.class);
     private static final VoxelShape[] SHAPES = new VoxelShape[9];
 
     static {
@@ -37,7 +43,7 @@ public class LeafPileBlock extends Block {
 
     public LeafPileBlock(Properties props) {
         super(props);
-        registerDefaultState(stateDefinition.any().setValue(LAYERS, 1));
+        registerDefaultState(stateDefinition.any().setValue(LAYERS, 1).setValue(COLOR, LeafColor.ORANGE));
     }
 
     @Override
@@ -45,7 +51,7 @@ public class LeafPileBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(LAYERS);
+        builder.add(LAYERS, COLOR);
     }
 
     @Override
@@ -103,16 +109,69 @@ public class LeafPileBlock extends Block {
         entity.causeFallDamage(fallDistance, 1f - cushion, level.damageSources().fall());
     }
 
-    /** Leaves slowly rot away outside autumn, faster when it's wet. */
+    /**
+     * Walking through a pile rustles it and kicks leaves up; sprinting scatters the top layer
+     * ahead of you.
+     */
+    @Override
+    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
+        Vec3 v = entity.getDeltaMovement();
+        double speed = v.horizontalDistance();
+        if (speed < 0.06 || !entity.isAlive()) return;
+        int layers = state.getValue(LAYERS);
+        RandomSource r = level.random;
+        if (level.isClientSide) {
+            if (r.nextFloat() < speed * (0.6f + layers * 0.15f)) {
+                level.addParticle(ModParticles.FALLING_LEAF, entity.getX() + (r.nextFloat() - 0.5) * entity.getBbWidth(),
+                        pos.getY() + layers / 8.0, entity.getZ() + (r.nextFloat() - 0.5) * entity.getBbWidth(),
+                        v.x * 0.6, 0.06 + speed * 0.4, v.z * 0.6);
+            }
+            return;
+        }
+        if (r.nextFloat() < speed * 0.25f) {
+            level.playSound(null, pos, SoundEvents.AZALEA_LEAVES_STEP, SoundSource.BLOCKS, 0.4f + layers * 0.05f, 0.8f + r.nextFloat() * 0.3f);
+        }
+        boolean kicking = entity.isSprinting() || (!(entity instanceof Player) && speed > 0.25);
+        if (kicking && r.nextFloat() < 0.08f) {
+            BlockPos to = pos.offset((int) Math.signum(Math.round(v.x * 3)), 0, (int) Math.signum(Math.round(v.z * 3)));
+            if (!to.equals(pos) && level instanceof ServerLevel sl && com.mcseasons.world.LeafSystem.scatterInto(sl, to, state.getValue(COLOR))) {
+                removeLayer(level, pos, state);
+            }
+        }
+    }
+
+    public static void removeLayer(Level level, BlockPos pos, BlockState state) {
+        int layers = state.getValue(LAYERS);
+        if (layers <= 1) level.removeBlock(pos, false);
+        else level.setBlock(pos, state.setValue(LAYERS, layers - 1), Block.UPDATE_ALL);
+    }
+
+    /**
+     * Fallen leaves brown over a few days. Outside autumn and winter they rot away, faster
+     * when it's wet, and now and then the rotted leaves turn the grass under them to podzol.
+     */
     @Override
     protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         Season s = SeasonClock.season();
+        LeafColor c = state.getValue(COLOR);
+        if (c != LeafColor.BROWN && random.nextFloat() < (c == LeafColor.GREEN || c == LeafColor.PINK ? 0.06f : 0.025f)) {
+            level.setBlock(pos, state.setValue(COLOR, LeafColor.BROWN), Block.UPDATE_CLIENTS);
+            return;
+        }
         if (s == Season.AUTUMN || s == Season.WINTER) return;
         float chance = 0.04f + Math.max(0, SeasonClock.waterBalance) * 0.06f;
+        if (level.isRainingAt(pos.above())) chance += 0.04f;
         if (random.nextFloat() < chance) {
             int layers = state.getValue(LAYERS);
-            if (layers <= 1) level.removeBlock(pos, false);
-            else level.setBlock(pos, state.setValue(LAYERS, layers - 1), Block.UPDATE_ALL);
+            if (layers <= 1) {
+                level.removeBlock(pos, false);
+                BlockPos below = pos.below();
+                if (level.getBlockState(below).is(Blocks.GRASS_BLOCK) && random.nextFloat() < 0.04f) {
+                    level.setBlock(below, Blocks.PODZOL.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            } else {
+                level.setBlock(pos, state.setValue(LAYERS, layers - 1), Block.UPDATE_ALL);
+            }
         }
     }
 }

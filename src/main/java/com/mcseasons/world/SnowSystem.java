@@ -51,7 +51,7 @@ public final class SnowSystem {
                     && WindTransport.isExposed(level, x, z, c.surfaceBlockY()) && WindTransport.budget()) {
                 if (c.removeLayers(level, 1) > 0) {
                     level.sendParticles(ModParticles.BLOWING_SNOW, x + 0.5, c.surfaceBlockY() + 0.2, z + 0.5, 6, 0.4, 0.05, 0.4, 0);
-                    WindTransport.carry(level, x, z, WindTransport.Kind.SNOW, r);
+                    WindTransport.carry(level, x, z, r);
                 }
                 return;
             }
@@ -63,7 +63,7 @@ public final class SnowSystem {
             float chance = 0.3f * cfg.snowRate * (WeatherController.isBlizzard(level) ? 3f : 1f);
             if (r.nextFloat() >= chance) return;
             if (cfg.windDrifts && wind > 0.35f && r.nextFloat() < wind * 0.6f && WindTransport.budget()) {
-                WindTransport.carry(level, x, z, WindTransport.Kind.SNOW, r);
+                WindTransport.carry(level, x, z, r);
                 return;
             }
             if (c.depth() < cfg.maxSnowDepthLayers && c.addLayer(level)) {

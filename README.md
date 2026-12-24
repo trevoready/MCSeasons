@@ -6,8 +6,18 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 ## What each season does
 
 **Autumn**
-- Leaves change colour at mountain tops first; the colour line moves downhill through the season (client tint, no textures needed).
-- Leaves fall and blow downwind, piling up as **Leaf Pile** layers in the shelter behind walls and hills.
+- Leaves change colour at mountain tops first; the colour line moves downhill through the season (client tint, no textures needed). Each tree turns a few days apart from its neighbours, passing through yellow-green first.
+- Every species behaves differently: birch and acacia go gold, oak orange, dark oak deep red, vines crimson. Spruce and azalea stay green, jungle and mangrove shed only a trickle all year, and cherry trees drop pink petals in early spring.
+- Trees shed once their leaves have turned, so the high trees go bare first, and the last ones let go late in autumn.
+- The wind is gusty: gust fronts roll across the land downwind, so trees shed in waves and leaf piles lift in bursts. Wind is weaker near the ground.
+- A leaf's path is simulated:
+  - **Flight:** it falls about 1.2 blocks per second while the wind carries it. Leaves from tall trees and in strong gusts go further.
+  - **Walls:** a leaf that flies into a wall drops at its foot. A leaf skimming over a wall is pulled down by the calm, swirling air behind it, which reaches about three times the wall's height.
+  - **On the ground:** dry leaves skitter downwind in gusts and stop in lulls, against curbs and fences, in corners and hollows, and behind buildings.
+  - **Rain:** wet leaves stick, during rain and for two minutes after.
+  - **Piles:** a pile steeper than half a block per block slumps.
+  - **Water:** leaves that land on water float with the current and the wind until they wash up on a shore, usually the downwind bank of a lake.
+- **Leaf Pile** layers keep the colour of the tree they came from and turn brown over a few days. Walking through a pile rustles it and kicks leaves up, and sprinting scatters the top layer. Outside autumn and winter piles rot away, sometimes leaving podzol.
 - A deep leaf pile breaks your fall (8 layers = no damage).
 
 **Winter**
@@ -36,7 +46,7 @@ Storms of any season push players around in the open and can strip leaves off tr
 
 **Wind visuals (client)**
 - Rain and snow slant with the wind: the top of each streak sits upwind, and the angle grows with wind strength.
-- Leaf particles blow off trees (heavily in autumn and in storms, a little in any strong wind), tumble along the ground, and gusts lift leaves out of leaf piles. They take their colour from the foliage tint, so they match the trees.
+- Leaf particles fall like real leaves: most swing side to side like a pendulum, dropping fastest mid-swing and almost hanging at the ends; some tumble end over end. They ride the gusts, swirl in the calm behind walls, flicker as they turn over, skitter along the ground in gusts, and float on water. Each leaf takes the colour of the tree or pile it came from.
 - Blizzards fill the air with snow streaking sideways in the wind. In any strong cold wind, snow skims off exposed snow cover in low hops (ground drift).
 
 ## Settings

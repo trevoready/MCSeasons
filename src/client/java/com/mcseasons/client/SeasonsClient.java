@@ -1,7 +1,10 @@
 package com.mcseasons.client;
 
 import com.mcseasons.ModParticles;
+import com.mcseasons.block.LeafColor;
+import com.mcseasons.block.LeafPileBlock;
 import com.mcseasons.block.ModBlocks;
+import com.mcseasons.world.LeafSpecies;
 import com.mcseasons.net.SeasonSyncPayload;
 import com.mcseasons.season.SeasonClock;
 import net.fabricmc.api.ClientModInitializer;
@@ -11,7 +14,11 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.world.level.FoliageColor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 
 public class SeasonsClient implements ClientModInitializer {
     private static int lastColorKey = Integer.MIN_VALUE;
@@ -23,9 +30,10 @@ public class SeasonsClient implements ClientModInitializer {
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.THIN_ICE, RenderType.translucent());
 
         ColorProviderRegistry.BLOCK.register((state, level, pos, tint) ->
-                pos == null ? ClientColors.AUTUMN[0] : ClientColors.pileColor(pos), ModBlocks.LEAF_PILE);
+                ClientColors.pileColor(state.getValue(LeafPileBlock.COLOR), pos), ModBlocks.LEAF_PILE);
+        registerFoliage();
         ColorProviderRegistry.BLOCK.register((state, level, pos, tint) -> 0x5A4E48, ModBlocks.BURNED_SOIL);
-        ColorProviderRegistry.ITEM.register((stack, tint) -> ClientColors.AUTUMN[0], ModBlocks.LEAF_PILE_ITEM);
+        ColorProviderRegistry.ITEM.register((stack, tint) -> LeafColor.ORANGE.rgb, ModBlocks.LEAF_PILE_ITEM);
         ColorProviderRegistry.ITEM.register((stack, tint) -> 0x5A4E48, ModBlocks.BURNED_SOIL_ITEM);
 
         ClientPlayNetworking.registerGlobalReceiver(SeasonSyncPayload.TYPE, (payload, context) -> {
@@ -41,6 +49,21 @@ public class SeasonsClient implements ClientModInitializer {
         ParticleFactoryRegistry.getInstance().register(ModParticles.BLOWING_SNOW, BlowingSnowParticle.Provider::new);
 
         ClientTickEvents.END_CLIENT_TICK.register(SeasonsClient::tick);
+    }
+
+    /** Per-species leaf colours: replaces vanilla's providers, which colour every tree the same. */
+    private static void registerFoliage() {
+        for (Block b : new Block[]{Blocks.OAK_LEAVES, Blocks.JUNGLE_LEAVES, Blocks.ACACIA_LEAVES, Blocks.DARK_OAK_LEAVES, Blocks.VINE}) {
+            LeafSpecies species = LeafSpecies.of(b.defaultBlockState());
+            ColorProviderRegistry.BLOCK.register((state, level, pos, tint) -> {
+                if (level == null || pos == null) return FoliageColor.getDefaultColor();
+                return ClientColors.foliage(level.getBlockTint(pos, BiomeColors.FOLIAGE_COLOR_RESOLVER), pos, species);
+            }, b);
+        }
+        ColorProviderRegistry.BLOCK.register((state, level, pos, tint) ->
+                ClientColors.foliage(FoliageColor.getBirchColor(), pos, LeafSpecies.BIRCH), Blocks.BIRCH_LEAVES);
+        ColorProviderRegistry.BLOCK.register((state, level, pos, tint) ->
+                ClientColors.foliage(FoliageColor.getEvergreenColor(), pos, LeafSpecies.EVERGREEN), Blocks.SPRUCE_LEAVES);
     }
 
     private static void tick(Minecraft mc) {

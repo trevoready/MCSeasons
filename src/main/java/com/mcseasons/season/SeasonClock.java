@@ -51,6 +51,44 @@ public final class SeasonClock {
         return (float) (a + (b - a) * t);
     }
 
+    // ---- Leaf timeline: colder (higher) trees turn first, the colour line rolls downhill ----
+    public static final int LEAF_TOP_Y = 230;
+    public static final int LEAF_BOTTOM_Y = 40;
+    public static final int LEAF_BAND = 20;
+
+    /** Height above which leaves have turned. Falls from LEAF_TOP_Y to LEAF_BOTTOM_Y over the first ~60% of autumn. */
+    public static double leafTurnLine() {
+        double p = seasonProgress();
+        return LEAF_TOP_Y - Math.min(1.0, p / 0.6) * (LEAF_TOP_Y - LEAF_BOTTOM_Y + LEAF_BAND);
+    }
+
+    /** 0 = summer green, 1 = fully turned, for deciduous leaves at height y. */
+    public static float leafTurn(int y) {
+        double p = seasonProgress();
+        return switch (season()) {
+            case AUTUMN -> (float) Math.max(0, Math.min(1, (y - leafTurnLine()) / LEAF_BAND + 0.5));
+            case WINTER -> 1f;
+            case SPRING -> (float) Math.max(0, Math.min(1, 1.0 - p / 0.25));
+            case SUMMER -> 0f;
+        };
+    }
+
+    /**
+     * How hard deciduous trees at height y are shedding, 0..1. Leaves fall once they've
+     * turned, and the trees run out late in autumn. A few dead leaves hang on into winter.
+     */
+    public static float leafShed(int y) {
+        return switch (season()) {
+            case AUTUMN -> {
+                float t = leafTurn(y);
+                float taper = 1f - (float) smoothstep(0.8, 1.0, seasonProgress()) * 0.85f;
+                yield t * t * taper;
+            }
+            case WINTER -> 0.04f * (1f - (float) seasonProgress());
+            default -> 0f;
+        };
+    }
+
     public static float windStrength() {
         return (float) Math.sqrt(windX * windX + windZ * windZ);
     }

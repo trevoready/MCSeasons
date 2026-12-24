@@ -1,27 +1,19 @@
 package com.mcseasons.world;
 
-import com.mcseasons.ModParticles;
-import com.mcseasons.block.LeafPileBlock;
-import com.mcseasons.block.ModBlocks;
 import com.mcseasons.config.SeasonsConfig;
 import com.mcseasons.season.SeasonClock;
-import net.minecraft.core.BlockPos;
+import com.mcseasons.weather.WindField;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.LeavesBlock;
-import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Carries a parcel of snow or leaves downwind. Parcels drop in wind shadows: the calm
+ * Carries a parcel of snow downwind (leaves have their own physics in {@link LeafSystem}). Parcels drop in wind shadows: the calm
  * space behind walls, buildings and hills. Drifts build up until they reach the top of
  * whatever is sheltering them.
  */
 public final class WindTransport {
     private WindTransport() {}
-
-    public enum Kind { SNOW, LEAVES }
 
     private static int carriesThisTick;
 
@@ -64,12 +56,13 @@ public final class WindTransport {
     }
 
     /** Returns true if the parcel landed somewhere. */
-    public static boolean carry(ServerLevel level, int sx, int sz, Kind kind, RandomSource r) {
+    public static boolean carry(ServerLevel level, int sx, int sz, RandomSource r) {
         float s = SeasonClock.windStrength();
         if (s < 0.05f) return false;
         double ang = Mth.atan2(SeasonClock.windZ, SeasonClock.windX) + (r.nextFloat() - 0.5f) * 0.7f;
         double dx = Math.cos(ang), dz = Math.sin(ang);
-        int maxDist = 4 + (int) (s * 14);
+        float gust = WindField.gust(sx, sz, level.getGameTime(), SeasonClock.windX, SeasonClock.windZ, SeasonClock.storm);
+        int maxDist = 4 + (int) (s * gust * 12);
         int prevTop = groundY(level, sx, sz);
         double fx = sx + 0.5, fz = sz + 0.5;
         int px = sx, pz = sz;
@@ -82,51 +75,25 @@ public final class WindTransport {
             int top = groundY(level, x, z);
             if (top - prevTop >= 2) {
                 // Wall ahead: some piles up against the windward face, tall walls stop everything.
-                if (top - prevTop > 4 || r.nextFloat() < 0.3f) return deposit(level, px, pz, kind, top);
+                if (top - prevTop > 4 || r.nextFloat() < 0.3f) return deposit(level, px, pz, top);
             }
             int shelter = shelterTop(level, x, z, dx, dz);
-            int need = kind == Kind.LEAVES ? 1 : 2;
-            if (shelter >= top + need && r.nextFloat() < 0.75f) {
-                if (deposit(level, x, z, kind, shelter)) return true;
+            if (shelter >= top + 2 && r.nextFloat() < 0.75f) {
+                if (deposit(level, x, z, shelter)) return true;
             }
             px = x;
             pz = z;
             prevTop = top;
         }
-        if (kind == Kind.LEAVES || r.nextBoolean()) return deposit(level, px, pz, kind, Integer.MAX_VALUE);
+        if (r.nextBoolean()) return deposit(level, px, pz, Integer.MAX_VALUE);
         return false;
     }
 
     /** Drop the parcel at x/z, but never pile higher than limitY (the top of the shelter). */
-    public static boolean deposit(ServerLevel level, int x, int z, Kind kind, int limitY) {
+    public static boolean deposit(ServerLevel level, int x, int z, int limitY) {
         SnowColumn c = SnowColumn.of(level, x, z);
         if (c.surfaceBlockY() >= limitY) return false;
-        if (kind == Kind.SNOW) {
-            if (c.depth() >= SeasonsConfig.get().maxSnowDepthLayers * 2) return false;
-            return c.addLayer(level);
-        }
-        if (c.depth() > 0) return false; // leaves landing on snow get buried / lost
-        boolean ok = addLeafLayer(level, c);
-        if (ok) {
-            level.sendParticles(ModParticles.FALLING_LEAF, x + 0.5, c.baseY() + 0.6, z + 0.5, 3, 0.3, 0.2, 0.3, 0);
-        }
-        return ok;
-    }
-
-    static boolean addLeafLayer(ServerLevel level, SnowColumn c) {
-        BlockState sup = level.getBlockState(c.support());
-        if (sup.is(ModBlocks.LEAF_PILE)) {
-            int layers = sup.getValue(LeafPileBlock.LAYERS);
-            if (layers >= 8) return false;
-            level.setBlock(c.support(), sup.setValue(LeafPileBlock.LAYERS, layers + 1), Block.UPDATE_ALL);
-            return true;
-        }
-        if (sup.getBlock() instanceof LeavesBlock) return false; // don't pile on treetops
-        BlockPos pos = new BlockPos(c.x(), c.baseY(), c.z());
-        if (!SnowColumn.passable(level.getBlockState(pos))) return false;
-        BlockState pile = ModBlocks.LEAF_PILE.defaultBlockState();
-        if (!pile.canSurvive(level, pos)) return false;
-        level.setBlock(pos, pile, Block.UPDATE_ALL);
-        return true;
+        if (c.depth() >= SeasonsConfig.get().maxSnowDepthLayers * 2) return false;
+        return c.addLayer(level);
     }
 }
