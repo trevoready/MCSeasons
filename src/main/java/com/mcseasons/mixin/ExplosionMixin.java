@@ -25,7 +25,7 @@ public abstract class ExplosionMixin {
     private void mcseasons$shockwave(boolean spawnParticles, CallbackInfo ci) {
         if (level instanceof ServerLevel server) {
             Vec3 c = center();
-            SnowReactor.shockwave(server, c.x, c.z, radius());
+            SnowReactor.shockwave(server, c.x, c.y, c.z, radius());
         }
     }
 }

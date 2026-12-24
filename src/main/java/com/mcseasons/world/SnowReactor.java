@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -24,13 +25,13 @@ import java.util.PriorityQueue;
 public final class SnowReactor {
     private SnowReactor() {}
 
-    private record Disturbance(ServerLevel level, int x, int z, float force, int round, long due) {}
+    private record Disturbance(ServerLevel level, int x, int y, int z, float force, int round, long due) {}
 
     private static final PriorityQueue<Disturbance> QUEUE = new PriorityQueue<>((a, b) -> Long.compare(a.due, b.due));
     private static final LongOpenHashSet QUEUED = new LongOpenHashSet();
     private static final int MAX_QUEUE = 4096;
     private static final int PER_TICK = 48;
-    private static final int MAX_ROUNDS = 8;
+    private static final int MAX_ROUNDS = 18;
     private static final int SETTLE_DELAY = 3;
 
     /** True while our own systems move snow, so they don't trigger themselves. */
@@ -56,7 +57,7 @@ public final class SnowReactor {
         if (!snowLost && !opened) return;
         if (level.dimension() != Level.OVERWORLD) return;
         if (opened && !snowNearby(level, pos)) return;
-        enqueue(level, pos.getX(), pos.getZ(), snowLost ? 0.15f : 0.1f, 0, level.getGameTime());
+        enqueue(level, pos.getX(), pos.getY(), pos.getZ(), snowLost ? 0.15f : 0.1f, 0, level.getGameTime());
     }
 
     private static boolean snowNearby(ServerLevel level, BlockPos pos) {
@@ -71,11 +72,11 @@ public final class SnowReactor {
     /** An impact at pos: a snowball, a heavy landing. */
     public static void disturb(ServerLevel level, BlockPos pos, float force) {
         if (level.dimension() != Level.OVERWORLD) return;
-        enqueue(level, pos.getX(), pos.getZ(), force, 0, level.getGameTime());
+        enqueue(level, pos.getX(), pos.getY(), pos.getZ(), force, 0, level.getGameTime());
     }
 
     /** An explosion shakes snow well beyond what it destroys. */
-    public static void shockwave(ServerLevel level, double cx, double cz, float radius) {
+    public static void shockwave(ServerLevel level, double cx, double cy, double cz, float radius) {
         if (level.dimension() != Level.OVERWORLD) return;
         int r = (int) Math.min(24, radius * 3);
         RandomSource rand = level.random;
@@ -86,14 +87,14 @@ public final class SnowReactor {
             double dist = Math.sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz));
             if (dist > r) continue;
             float force = (float) (0.9 * (1 - dist / r)) + 0.1f;
-            enqueue(level, x, z, force, 0, level.getGameTime() + (long) (dist / 3)); // the wave travels outward
+            enqueue(level, x, (int) Math.floor(cy), z, force, 0, level.getGameTime() + (long) (dist / 3)); // the wave travels outward
         }
     }
 
-    private static void enqueue(ServerLevel level, int x, int z, float force, int round, long due) {
+    private static void enqueue(ServerLevel level, int x, int y, int z, float force, int round, long due) {
         if (QUEUE.size() >= MAX_QUEUE) return;
         if (!QUEUED.add(ChunkPos.asLong(x, z))) return; // x/z packed: one entry per column
-        QUEUE.add(new Disturbance(level, x, z, force, round, due));
+        QUEUE.add(new Disturbance(level, x, y, z, force, round, due));
     }
 
     public static void tick(long gameTime) {
@@ -112,6 +113,20 @@ public final class SnowReactor {
         ServerLevel level = d.level;
         RandomSource r = level.random;
         int moved = 0;
+
+        // Snow with nothing under it falls first (dug-out tunnels, undercut drifts and ledges).
+        if (SeasonsConfig.get().snowBlockGravity) {
+            boolean fell = dropUnsupported(level, d.x, d.y, d.z);
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                fell |= dropUnsupported(level, d.x + dir.getStepX(), d.y, d.z + dir.getStepZ());
+            }
+            if (fell && d.round < MAX_ROUNDS) {
+                // Once it has landed, let the pile slump.
+                enqueue(level, d.x, d.y, d.z, d.force * 0.6f, d.round + 1, gameTime + 20);
+                return;
+            }
+        }
+
         SnowColumn center = SnowColumn.of(level, d.x, d.z);
         if (center.depth() > 0) {
             if (tryRelease(level, center, d.force, r)) return;
@@ -127,16 +142,47 @@ public final class SnowReactor {
             if (m > 0) {
                 moved += m;
                 // The neighbour lost snow, so the snow beyond it is now unsupported too.
-                if (d.round < MAX_ROUNDS) enqueue(level, nx, nz, d.force * 0.6f, d.round + 1, gameTime + SETTLE_DELAY);
+                if (d.round < MAX_ROUNDS) enqueue(level, nx, d.y, nz, d.force * 0.6f, d.round + 1, gameTime + SETTLE_DELAY);
             }
         }
         if (moved > 0 && d.round < MAX_ROUNDS) {
-            enqueue(level, d.x, d.z, d.force * 0.6f, d.round + 1, gameTime + SETTLE_DELAY);
+            enqueue(level, d.x, d.y, d.z, d.force * 0.6f, d.round + 1, gameTime + SETTLE_DELAY);
             if (moved >= 4) {
                 level.playSound(null, new BlockPos(d.x, center.surfaceBlockY(), d.z), SoundEvents.SNOW_FALL,
                         SoundSource.BLOCKS, 0.8f, 0.6f + r.nextFloat() * 0.3f);
             }
         }
+    }
+
+    /**
+     * Snow blocks and layers with air (or a plant) under them fall like sand, taking the snow
+     * stacked on them along. Scans the column around the disturbance height.
+     */
+    private static boolean dropUnsupported(ServerLevel level, int x, int y0, int z) {
+        if (!level.hasChunk(x >> 4, z >> 4)) return false;
+        boolean any = false;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        int top = Math.min(level.getMaxBuildHeight() - 1, y0 + 24);
+        for (int y = Math.max(level.getMinBuildHeight() + 1, y0 - 2); y <= top; y++) {
+            m.set(x, y, z);
+            if (!SnowColumn.isSnow(level.getBlockState(m))) continue;
+            BlockState below = level.getBlockState(m.below());
+            boolean unsupported = below.isAir()
+                    || (below.canBeReplaced() && below.getFluidState().isEmpty() && !SnowColumn.isSnow(below));
+            if (!unsupported) continue;
+            int yy = y;
+            while (yy <= top && SnowColumn.isSnow(level.getBlockState(m.set(x, yy, z)))) {
+                FallingBlockEntity fb = FallingBlockEntity.fall(level, m.immutable(), level.getBlockState(m));
+                fb.setHurtsEntities(1f, 10);
+                yy++;
+            }
+            any = true;
+            y = yy;
+        }
+        if (any) {
+            level.playSound(null, new BlockPos(x, y0, z), SoundEvents.SNOW_BREAK, SoundSource.BLOCKS, 1f, 0.7f);
+        }
+        return any;
     }
 
     /**

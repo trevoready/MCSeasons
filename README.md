@@ -17,6 +17,7 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - Wind strips snow off open ground and builds drifts in the lee of walls, up to the height of the wall.
 - Blizzards freeze exposed players (frost overlay plus heart damage) and double hunger. Leather armour or a nearby fire, lit campfire, furnace or lava protects you.
 - The snowpack reacts: dig into a drift, blow it up, or remove the block holding it, and the taller snow around the gap slumps in over a few seconds.
+- Unsupported snow falls: dig out the bottom of a snow stack, tunnel into a drift or undercut a snowy ledge, and the snow blocks above drop like sand (setting `snowBlockGravity`; turn it off to keep snow-block roofs like igloos up).
 - Disturbances can set off avalanches: a snowball hit, landing hard on snow, or an explosion's shockwave (which reaches about 3× the blast radius). Deep snow on a natural slope can break loose when shaken. Deeper snow, steeper slopes and harder hits make it more likely.
 - Torches (block light ≥ `torchMeltLight`) melt snow and stop it settling, so a line of torches keeps a path clear.
 - Still water freezes from the shore inward as **Thin Ice**, which thickens over time into vanilla ice (a boat highway). Sprinting on young thin ice cracks it.
@@ -51,6 +52,7 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 | `roofCapacityLayers` | 8 | Layers a flat roof holds before breaking |
 | `slideDifferenceLayers` | 2 | How much taller a pile must be than its neighbour before it slides |
 | `slantedPrecipitation`, `windParticles` | true | Client visuals: rain and snow slant, blowing leaves and blowing snow |
+| `snowBlockGravity` | true | Snow blocks with nothing under them fall when something nearby changes |
 | `controlWeather`, `leaves`, `snowAccumulation`, `windDrifts`, `avalanches`, `ice`, `wildfires`, `blizzardDamage`, `winterDormancy`, `seasonalColors` | true | Turn individual features on or off |
 
 `/seasons config` lists every setting.

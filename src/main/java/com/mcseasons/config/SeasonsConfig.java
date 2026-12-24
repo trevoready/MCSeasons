@@ -48,6 +48,8 @@ public class SeasonsConfig {
     public boolean snowAccumulation = true;
     public boolean windDrifts = true;
     public boolean avalanches = true;
+    /** Snow blocks and layers with nothing under them fall when something nearby changes. */
+    public boolean snowBlockGravity = true;
     public boolean ice = true;
     public boolean wildfires = true;
     public boolean blizzardDamage = true;

@@ -50,6 +50,8 @@ public final class SeasonsConfigScreen {
                 .setSaveConsumer(v -> c.snowDestruction = v).build());
         snow.addEntry(bool(e, "Snow builds up", c.snowAccumulation, d.snowAccumulation, "Snow settles in layers.", v -> c.snowAccumulation = v));
         snow.addEntry(bool(e, "Avalanches", c.avalanches, d.avalanches, "Big slides off natural slopes run downhill.", v -> c.avalanches = v));
+        snow.addEntry(bool(e, "Unsupported snow falls", c.snowBlockGravity, d.snowBlockGravity,
+                "Dig under snow blocks and they fall like sand. Turn off to keep igloo roofs up.", v -> c.snowBlockGravity = v));
         snow.addEntry(bool(e, "Ice forms from the shore", c.ice, d.ice, "Thin ice that thickens into vanilla ice.", v -> c.ice = v));
         snow.addEntry(e.startFloatField(t("Snowfall rate"), c.snowRate).setDefaultValue(d.snowRate).setMin(0).setMax(10)
                 .setSaveConsumer(v -> c.snowRate = v).build());
