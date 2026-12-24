@@ -65,6 +65,11 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
   - **Planks and everything made from them rot about three times faster than whole logs.** Living trees never rot.
   - Rotted planks and logs turn into **Rotten Wood**: soft, crumbly and weak (it breaks under a full snow load and carries only a short span). Slabs, stairs, fences and doors just crumble.
   - Rotten wood that stays wet crumbles away completely. A flooded wooden house rots from the waterline up.
+  - **Treated wood never rots.** Make it like this:
+    1. Right-click the bark of a living tree with a glass bottle to tap **Tree Sap**. Spruce, jungle and cherry fill it straight away; other trees take a few tries.
+    2. Craft the sap with coal or charcoal into **Wood Preservative**.
+    3. Surround the preservative with 8 planks of any kind for 8 **Treated Planks**; you get the bottle back. Treated planks make **Treated Stairs**, **Slabs** and **Fences** with the usual recipes.
+    4. Or use the preservative on wood that's already built: one bottle soaks up to 24 connected wooden blocks of any kind (planks, logs, stairs, fences, doors), which then never rot. It stops rot that has started, but rotten wood can't be saved.
 - **Structures need support.** When rot or an avalanche knocks something out, the building around it is checked. Every built block needs a load path to the ground: straight up a wall or pillar is free, but each block of horizontal span costs one. Anything left without a path falls as falling blocks and lands as a pile of wreckage. Chests spill their contents; doors and beds break.
   - Every mode except `OFF`: only parts with no support at all fall.
   - With `FULL_COLLAPSE`, spans count too: wood carries 6 blocks from the nearest support, logs 8, stone and brick 12, glass 3, rotten wood 2.

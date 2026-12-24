@@ -48,8 +48,9 @@ public final class WoodRot {
             m.setY(y);
             BlockState s = level.getBlockState(m);
             boolean rotten = s.is(ModBlocks.ROTTEN_WOOD);
-            if (!rotten && !s.is(SeasonTags.ROTS)) continue;
+            if (!rotten && (!s.is(SeasonTags.ROTS) || s.is(SeasonTags.TREATED))) continue;
             if (st == null) st = SeasonState.get(level.getServer());
+            if (!rotten && st.treated.contains(m.asLong())) continue; // brushed with preservative
             float wet = wetness(level, m.immutable(), s, st);
             if (wet <= 0) continue;
             if (!rotten && s.is(BlockTags.LOGS) && livingTree(level, m.immutable())) continue;
@@ -115,7 +116,7 @@ public final class WoodRot {
     }
 
     /** A trunk still crowned with natural leaves: a tree standing in a swamp, not a log wall. */
-    static boolean livingTree(ServerLevel level, BlockPos p) {
+    public static boolean livingTree(net.minecraft.world.level.BlockGetter level, BlockPos p) {
         BlockPos.MutableBlockPos m = p.mutable();
         for (int i = 0; i < 16; i++) {
             m.move(Direction.UP);
@@ -134,6 +135,16 @@ public final class WoodRot {
     /** Forget rot on blocks that have been replaced. */
     public static void validate(ServerLevel level) {
         SeasonState st = SeasonState.get(level.getServer());
+        // Treated wood that has been broken or replaced forgets its treatment.
+        var ti = st.treated.iterator();
+        int tc = 0;
+        while (ti.hasNext() && tc++ < 2000) {
+            BlockPos p = BlockPos.of(ti.nextLong());
+            if (level.isLoaded(p) && !level.getBlockState(p).is(SeasonTags.ROTS)) {
+                ti.remove();
+                st.setDirty();
+            }
+        }
         if (st.rot.isEmpty()) return;
         var it = st.rot.long2FloatEntrySet().fastIterator();
         int checked = 0;

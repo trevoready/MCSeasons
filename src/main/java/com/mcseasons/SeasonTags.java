@@ -22,6 +22,8 @@ public final class SeasonTags {
     public static final TagKey<Block> SCORCHABLE = tag("scorchable");
     /** Wood that rots when it stands in water. */
     public static final TagKey<Block> ROTS = tag("rots");
+    /** Pressure-treated wood: in the wooden tags, but never rots. */
+    public static final TagKey<Block> TREATED = tag("treated");
 
     private static TagKey<Block> tag(String name) {
         return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(SeasonsMod.MOD_ID, name));

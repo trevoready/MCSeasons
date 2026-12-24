@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "PPP",
+    "PBP",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "B": {
+      "item": "mcseasons:wood_preservative"
+    }
+  },
+  "result": {
+    "id": "mcseasons:treated_planks",
+    "count": 8
+  }
+}

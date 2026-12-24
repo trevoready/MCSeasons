@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "mcseasons:block/treated_planks",
+    "top": "mcseasons:block/treated_planks",
+    "side": "mcseasons:block/treated_planks"
+  }
+}

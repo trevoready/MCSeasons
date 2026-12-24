@@ -44,6 +44,8 @@ public class SeasonState extends SavedData {
 
     /** Rot progress (0-1) of soaked wooden blocks. */
     public final Long2FloatOpenHashMap rot = new Long2FloatOpenHashMap();
+    /** Built wood brushed with preservative: it never rots. */
+    public final LongOpenHashSet treated = new LongOpenHashSet();
     /** Avalanche debris buried in snow, per column (x, 0, z): comes out when the snow melts. */
     public final Long2ObjectOpenHashMap<List<BlockState>> rubble = new Long2ObjectOpenHashMap<>();
 
@@ -76,6 +78,7 @@ public class SeasonState extends SavedData {
             rv[i++] = Float.floatToIntBits(e.getFloatValue());
         }
         tag.putLongArray("rotPos", rk);
+        tag.putLongArray("treated", treated.toLongArray());
         tag.putIntArray("rotVal", rv);
         ListTag rl = new ListTag();
         for (var e : rubble.long2ObjectEntrySet()) {
@@ -108,6 +111,7 @@ public class SeasonState extends SavedData {
         long[] rk = tag.getLongArray("rotPos");
         int[] rv = tag.getIntArray("rotVal");
         for (int i = 0; i < Math.min(rk.length, rv.length); i++) s.rot.put(rk[i], Float.intBitsToFloat(rv[i]));
+        for (long l : tag.getLongArray("treated")) s.treated.add(l);
         var blocks = BuiltInRegistries.BLOCK.asLookup();
         for (Tag t : tag.getList("rubble", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;

@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
-    "mcseasons:rotten_wood"
+    "mcseasons:rotten_wood",
+    "mcseasons:treated_planks",
+    "mcseasons:treated_stairs",
+    "mcseasons:treated_slab",
+    "mcseasons:treated_fence"
   ]
 }

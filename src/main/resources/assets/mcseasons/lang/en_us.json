@@ -3,5 +3,14 @@
   "block.mcseasons.thin_ice": "Thin Ice",
   "block.mcseasons.burned_soil": "Burned Soil",
   "block.mcseasons.icicle": "Icicle",
-  "block.mcseasons.rotten_wood": "Rotten Wood"
+  "block.mcseasons.rotten_wood": "Rotten Wood",
+  "block.mcseasons.treated_planks": "Treated Planks",
+  "block.mcseasons.treated_stairs": "Treated Stairs",
+  "block.mcseasons.treated_slab": "Treated Slab",
+  "block.mcseasons.treated_fence": "Treated Fence",
+  "item.mcseasons.tree_sap": "Tree Sap",
+  "item.mcseasons.wood_preservative": "Wood Preservative",
+  "item.mcseasons.wood_preservative.tooltip": "Craft with planks, or use on built wood to stop it rotting",
+  "item.mcseasons.wood_preservative.treated": "Treated %s wooden blocks: they won't rot",
+  "item.mcseasons.wood_preservative.already": "Already treated"
 }

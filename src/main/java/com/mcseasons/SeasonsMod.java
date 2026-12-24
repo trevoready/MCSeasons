@@ -26,6 +26,7 @@ public class SeasonsMod implements ModInitializer {
     public void onInitialize() {
         SeasonsConfig.load();
         ModBlocks.init();
+        com.mcseasons.item.ModItems.init();
         ModParticles.init();
 
         PayloadTypeRegistry.playS2C().register(SeasonSyncPayload.TYPE, SeasonSyncPayload.CODEC);

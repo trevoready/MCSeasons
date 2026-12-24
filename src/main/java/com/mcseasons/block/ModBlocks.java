@@ -57,11 +57,25 @@ public final class ModBlocks {
             .sound(SoundType.ROOTED_DIRT)
             .ignitedByLava()));
 
+    /** Pressure-treated lumber: soaked in preservative, it never rots. Greenish-brown like the real thing. */
+    public static final Block TREATED_PLANKS = register("treated_planks", new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS)
+            .mapColor(MapColor.TERRACOTTA_GREEN)));
+    public static final Block TREATED_STAIRS = register("treated_stairs",
+            new net.minecraft.world.level.block.StairBlock(TREATED_PLANKS.defaultBlockState(), BlockBehaviour.Properties.ofFullCopy(TREATED_PLANKS)));
+    public static final Block TREATED_SLAB = register("treated_slab",
+            new net.minecraft.world.level.block.SlabBlock(BlockBehaviour.Properties.ofFullCopy(TREATED_PLANKS)));
+    public static final Block TREATED_FENCE = register("treated_fence",
+            new net.minecraft.world.level.block.FenceBlock(BlockBehaviour.Properties.ofFullCopy(TREATED_PLANKS)));
+
     public static final Item LEAF_PILE_ITEM = item("leaf_pile", LEAF_PILE);
     public static final Item THIN_ICE_ITEM = item("thin_ice", THIN_ICE);
     public static final Item BURNED_SOIL_ITEM = item("burned_soil", BURNED_SOIL);
     public static final Item ICICLE_ITEM = item("icicle", ICICLE);
     public static final Item ROTTEN_WOOD_ITEM = item("rotten_wood", ROTTEN_WOOD);
+    public static final Item TREATED_PLANKS_ITEM = item("treated_planks", TREATED_PLANKS);
+    public static final Item TREATED_STAIRS_ITEM = item("treated_stairs", TREATED_STAIRS);
+    public static final Item TREATED_SLAB_ITEM = item("treated_slab", TREATED_SLAB);
+    public static final Item TREATED_FENCE_ITEM = item("treated_fence", TREATED_FENCE);
 
     private static Block register(String name, Block block) {
         return Registry.register(BuiltInRegistries.BLOCK, ResourceLocation.fromNamespaceAndPath(SeasonsMod.MOD_ID, name), block);
@@ -75,6 +89,16 @@ public final class ModBlocks {
     public static void init() {
         FlammableBlockRegistry.getDefaultInstance().add(LEAF_PILE, 60, 100);
         FlammableBlockRegistry.getDefaultInstance().add(ROTTEN_WOOD, 5, 20);
+        // Treated lumber still burns, but catches less readily than raw wood.
+        for (Block b : new Block[]{TREATED_PLANKS, TREATED_STAIRS, TREATED_SLAB, TREATED_FENCE}) {
+            FlammableBlockRegistry.getDefaultInstance().add(b, 3, 10);
+        }
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.BUILDING_BLOCKS).register(e -> {
+            e.accept(TREATED_PLANKS_ITEM);
+            e.accept(TREATED_STAIRS_ITEM);
+            e.accept(TREATED_SLAB_ITEM);
+            e.accept(TREATED_FENCE_ITEM);
+        });
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.NATURAL_BLOCKS).register(e -> {
             e.accept(LEAF_PILE_ITEM);
             e.accept(THIN_ICE_ITEM);

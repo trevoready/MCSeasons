@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "mcseasons:treated_planks"
+    }
+  },
+  "result": {
+    "id": "mcseasons:treated_stairs",
+    "count": 4
+  }
+}
