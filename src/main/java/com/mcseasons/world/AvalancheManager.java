@@ -73,6 +73,9 @@ public final class AvalancheManager {
         float speed2() { return vx * vx + vz * vz; }
         float energy() { return mass * speed2(); }
 
+        /** How deep the moving snow is, in blocks: a big flow overruns banks and buildings a small one stops at. */
+        int depth() { return Math.max(1, Math.min(6, (int) Math.ceil(mass / 16f))); }
+
         /** Pays {@code cost} out of the kinetic energy; returns false (and stops) if it can't. */
         boolean pay(float cost) {
             float e = energy();
@@ -299,13 +302,15 @@ public final class AvalancheManager {
     private static boolean enter(Avalanche a, Cell c, int x, int z) {
         ServerLevel level = a.level;
         if (!level.hasChunk(x >> 4, z >> 4)) return false;
-        SnowColumn n = columnBelow(level, x, z, c.y + 3);
-        if (n.baseY() - c.y >= 2 && !smashThrough(a, c, x, z)) return false;
-        if (!clearTrunks(a, c, x, z)) return false;
-        n = columnBelow(level, x, z, c.y + 3);
+        int flow = c.depth();
+        SnowColumn n = columnBelow(level, x, z, c.y + flow + 2);
+        // Anything built in the way at flow height takes the hit, even a single block (a chest, a low wall).
+        if (n.baseY() - c.y >= 1 && !smashThrough(a, c, x, z, flow)) return false;
+        if (!clearTrunks(a, c, x, z, flow)) return false;
+        n = columnBelow(level, x, z, c.y + flow + 2);
         int rise = n.baseY() - c.y;
-        if (rise >= 2) return false; // a bank or a hard wall
-        if (rise == 1 && !c.pay(c.mass * 0.15f)) return false; // runs up a step
+        if (rise > flow) return false; // a bank higher than the flow is deep: it turns aside
+        if (rise > 0 && !c.pay(c.mass * 0.15f * rise)) return false; // runs up a step (lifting its weight)
 
         c.bx = x;
         c.bz = z;
@@ -330,7 +335,7 @@ public final class AvalancheManager {
             for (BlockState s : found) c.carry(s);
         }
         // Plants, fences and the like at flow level go down with it.
-        for (int y = 0; y < 3; y++) {
+        for (int y = 0; y <= flow; y++) {
             BlockPos p = new BlockPos(x, c.y + y, z);
             BlockState s = level.getBlockState(p);
             if (s.isAir() || SnowColumn.isSnow(s) || !s.getFluidState().isEmpty()) continue;
@@ -342,15 +347,15 @@ public final class AvalancheManager {
     }
 
     /** Breaks the blocks standing in the way at flow level. Returns true if the way is now clear. */
-    private static boolean smashThrough(Avalanche a, Cell c, int x, int z) {
+    private static boolean smashThrough(Avalanche a, Cell c, int x, int z, int flow) {
         ServerLevel level = a.level;
         boolean cleared = true;
-        for (int y = 0; y <= 3; y++) { // walls and low roofs
+        for (int y = 0; y <= flow + 1; y++) { // walls and low roofs, as high as the flow reaches
             BlockPos p = new BlockPos(x, c.y + y, z);
             BlockState s = level.getBlockState(p);
             if (SnowColumn.passable(s) || SnowColumn.isSnow(s) || !s.getFluidState().isEmpty()) continue;
             if (s.is(BlockTags.LOGS)) continue; // trunks: see clearTrunks
-            if (s.is(SeasonTags.AVALANCHE_TERRAIN)) return false; // the mountain itself: turned aside
+            if (s.is(SeasonTags.AVALANCHE_TERRAIN)) continue; // the mountain itself: the flow runs up it or turns aside
             float cost = cost(level, p, s);
             if (cost >= 0 && c.pay(cost)) smash(level, c, p, s);
             else cleared = false;
@@ -359,9 +364,9 @@ public final class AvalancheManager {
     }
 
     /** A trunk in the way: a big enough cell snaps the tree and carries it off, otherwise it's stopped. */
-    private static boolean clearTrunks(Avalanche a, Cell c, int x, int z) {
+    private static boolean clearTrunks(Avalanche a, Cell c, int x, int z, int flow) {
         ServerLevel level = a.level;
-        for (int y = 0; y < 3; y++) {
+        for (int y = 0; y <= flow; y++) {
             BlockPos p = new BlockPos(x, c.y + y, z);
             if (!level.getBlockState(p).is(BlockTags.LOGS)) continue;
             DestructionMode mode = SeasonsConfig.get().snowDestruction;
