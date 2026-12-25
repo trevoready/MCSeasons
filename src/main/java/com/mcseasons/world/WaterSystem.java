@@ -116,11 +116,17 @@ public final class WaterSystem {
         boolean shore = false;
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockState n = level.getBlockState(pos.relative(d));
-            if (!n.is(Blocks.WATER)) { shore = true; break; }
+            if (!n.getFluidState().isEmpty() && !n.getFluidState().isSource()) return; // running water next to it
+            if (!n.is(Blocks.WATER)) shore = true;
         }
         if (!shore) return;
         float coldness = 0.15f - biomeTemp(biome, pos);
         float chance = 0.25f + Math.max(0, coldness) * 0.8f;
+        // A river keeps moving: it needs a harder frost and still closes over slowly.
+        if (holder.is(BiomeTags.IS_RIVER)) {
+            if (coldness < 0.1f) return;
+            chance *= 0.25f;
+        }
         if (r.nextFloat() < chance) level.setBlockAndUpdate(pos, ModBlocks.THIN_ICE.defaultBlockState());
     }
 

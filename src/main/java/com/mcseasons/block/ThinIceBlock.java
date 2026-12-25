@@ -20,8 +20,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
 /**
- * Fresh ice that forms from the shore inward. It thickens over cold nights (AGE 0-3)
- * and becomes vanilla ice: a boat highway. Sprinting on young ice cracks it.
+ * Fresh ice that forms from the shore inward. It thickens over cold nights (AGE 0-3), faster
+ * the harder the frost, and becomes vanilla ice: a boat highway after a few nights of normal
+ * winter cold, a day or two in a deep freeze. Sprinting on young ice cracks it.
  */
 public class ThinIceBlock extends IceBlock {
     public static final MapCodec<ThinIceBlock> CODEC = simpleCodec(ThinIceBlock::new);
@@ -53,7 +54,10 @@ public class ThinIceBlock extends IceBlock {
             return;
         }
         int age = state.getValue(AGE);
-        if (random.nextInt(2) == 0) {
+        // Ice grows with the cold below freezing: slowly on a mild winter day, faster on a hard night.
+        var biome = level.getBiome(pos).value();
+        float frost = com.mcseasons.season.Climate.FREEZE - com.mcseasons.season.Climate.now(biome, pos);
+        if (random.nextFloat() < Math.min(0.5f, frost * 0.4f)) {
             if (age < 3) level.setBlockAndUpdate(pos, state.setValue(AGE, age + 1));
             else level.setBlockAndUpdate(pos, Blocks.ICE.defaultBlockState());
         }
