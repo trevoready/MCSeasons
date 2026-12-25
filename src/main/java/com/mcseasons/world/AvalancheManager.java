@@ -427,7 +427,10 @@ public final class AvalancheManager {
             logs.add(p);
             for (int dx = -1; dx <= 1; dx++) for (int dy = 0; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
                 BlockPos n = p.offset(dx, dy, dz);
-                if (n.getY() >= snapY && seen.add(n.asLong()) && level.getBlockState(n).is(BlockTags.LOGS)) q.add(n);
+                // A tree's crown spreads a few blocks; past that it's a log cabin or a neighbour's tree.
+                if (Math.abs(n.getX() - start.getX()) > 5 || Math.abs(n.getZ() - start.getZ()) > 5) continue;
+                if (n.getY() >= snapY && seen.add(n.asLong()) && level.getBlockState(n).is(BlockTags.LOGS)
+                        && !builtOn(level, n)) q.add(n);
             }
         }
         boolean keep = SeasonsConfig.get().avalancheRubble;
@@ -450,6 +453,17 @@ public final class AvalancheManager {
         level.playSound(null, start, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 2f, 0.6f);
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SPRUCE_LEAVES.defaultBlockState()),
                 start.getX() + 0.5, start.getY() + 2, start.getZ() + 0.5, 60, 1.5, 2, 1.5, 0.2);
+    }
+
+    /** A log touching planks, glass, stone and the like is part of a building, not a tree. */
+    private static boolean builtOn(ServerLevel level, BlockPos p) {
+        for (Direction d : Direction.values()) {
+            BlockPos n = p.relative(d);
+            BlockState s = level.getBlockState(n);
+            if (s.isAir() || s.is(BlockTags.LOGS) || s.is(BlockTags.LEAVES) || SnowColumn.isSnow(s)) continue;
+            if (Collapse.structural(level, n, s)) return true;
+        }
+        return false;
     }
 
     /** Cells that end up in the same column join: masses add, momentum is conserved. */

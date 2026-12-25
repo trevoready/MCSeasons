@@ -38,6 +38,12 @@ public final class PlayerClimate {
         SeasonsConfig cfg = SeasonsConfig.get();
         boolean blizzard = WeatherController.isBlizzard(level);
         long time = level.getGameTime();
+        // Players who logged out or went through a portal are out of the storm.
+        IN_BLIZZARD.removeIf(id -> {
+            ServerPlayer p = level.getServer().getPlayerList().getPlayer(id);
+            return p == null || p.level() != level;
+        });
+        NEAR_HEAT.keySet().removeIf(id -> level.getServer().getPlayerList().getPlayer(id) == null);
         for (ServerPlayer p : level.players()) {
             if (p.isSpectator() || p.isCreative()) {
                 IN_BLIZZARD.remove(p.getUUID());
