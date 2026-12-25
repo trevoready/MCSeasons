@@ -146,7 +146,7 @@ public final class WeatherController {
         if (bolt == null) return;
         bolt.moveTo(Vec3.atBottomCenterOf(pos));
         level.addFreshEntity(bolt);
-        if (r.nextFloat() < best && level.getBlockState(pos).isAir()
+        if (r.nextFloat() < best && level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK) && level.getBlockState(pos).isAir()
                 && BaseFireBlock.canBePlacedAt(level, pos, net.minecraft.core.Direction.UP)) {
             level.setBlockAndUpdate(pos, BaseFireBlock.getState(level, pos));
         }

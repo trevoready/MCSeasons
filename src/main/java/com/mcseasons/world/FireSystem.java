@@ -26,7 +26,9 @@ public final class FireSystem {
     private FireSystem() {}
 
     public static void onFireTick(ServerLevel level, BlockPos pos, RandomSource r) {
-        if (!SeasonsConfig.get().wildfires || level.isRainingAt(pos)) return;
+        if (!SeasonsConfig.get().wildfires || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
+        if (!level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOFIRETICK)) return; // fire spread is off
+        if (level.isRainingAt(pos)) return;
         float dryness = dryness(level, pos);
         if (dryness <= 0.05f) return;
 
