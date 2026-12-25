@@ -95,11 +95,12 @@ Storms of any season push players around in the open and can strip leaves off tr
 
 **Water all year: finite water (`waterSimulation FULL_SIM`, the default)**
 - Water above sea level is a fixed amount that moves. It flows to wherever the water surface is lower, through any opening at its level: over a lip, through a doorway, off a cliff.
-  - Lakes with an outlet drain down to the outlet's height. Springs and waterfalls run dry.
+  - Lakes with an outlet drain down to the outlet's height. Springs and waterfalls keep running only as long as the ground feeds them (below).
   - The water collects in the hollows below, and in the end reaches the sea. Oceans and sea-level rivers are an endless sink.
 - **Rain refills it.** Rain on open water adds to it directly. Rain on land runs off downhill into streams, ponds and lakes, so a valley fills from its whole catchment.
   - Rock and roofs shed most of the rain, soil and sand soak most of it up, and ground that is already wet sheds more.
   - Thunderstorms bring twice as much as ordinary rain.
+- **Groundwater.** Rain that soaks into soil, sand or snow fills the water table under each 128×128 area (and so does water the simulation has no room for). Hillside springs flow from it, and river and lake beds seep from it, so streams keep running between storms. A wet season tops it up, a long drought draws it down until springs slow to a trickle, and it slowly drains away deep. `/seasons status` shows how full it is where you stand.
 - **Sun dries it.** Open water evaporates: fastest in summer, in hot biomes and in wind, slowest in winter. Puddles soak into soil.
 - **Builds and machines are safe.** Water under cover or in the dark never evaporates or soaks away; it only leaves if it has somewhere to flow.
 - **Infinite water:** out in the open, and anywhere next to water the simulation is moving, two water sources no longer make a third. Water the simulation has never touched under cover (indoors, in machines) keeps vanilla's infinite-water rule. `outdoorInfiniteWater` brings the rule back everywhere.

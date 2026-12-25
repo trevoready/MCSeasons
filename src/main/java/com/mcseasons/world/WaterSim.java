@@ -74,7 +74,7 @@ public final class WaterSim {
     private static final float RETAINED = 1f;
     /** Size of one parcel of rain runoff (units). */
     private static final float RAIN_PARCEL = 0.5f;
-    private static double rained, evaporated, soaked, toSea;
+    private static double rained, evaporated, soaked, toSea, seeped;
 
     public static boolean enabled() {
         return SeasonsConfig.get().waterSimulation == SeasonsConfig.WaterMode.FULL_SIM;
@@ -168,8 +168,8 @@ public final class WaterSim {
         }
         long key = BlockPos.asLong(x, col.base(), z);
         Cell c = cell(level, key, true);
-        if (c == null) { // full: it soaks in
-            WeatherController.addMeltwater(level.getServer(), (int) units);
+        if (c == null) { // the simulation is full: it soaks in
+            Groundwater.recharge(level, x, z, units);
             return;
         }
         reconcile(level, key, c);
@@ -216,6 +216,7 @@ public final class WaterSim {
             Cell c = cell(level, key, true);
             if (c == null) return;
             reconcile(level, key, c);
+            if (topY == col.base()) Groundwater.noteSpring(level, top); // a single block of water on a hillside
             if (rain > 0) {
                 c.v += rain;
                 rained += rain;
@@ -223,6 +224,12 @@ public final class WaterSim {
                 float e = Math.min(c.v, evaporation(level, top) * days);
                 c.v -= e;
                 evaporated += e;
+            }
+            // The water table seeps into river and lake beds: they keep running between storms.
+            if (Runoff.natural(level.getBlockState(new BlockPos(x, col.base() - 1, z)))) {
+                float seep = Groundwater.baseflow(level, x, z, days);
+                c.v += seep;
+                seeped += seep;
             }
             activate(key);
             return;
@@ -234,7 +241,9 @@ public final class WaterSim {
         if (film != null && film.shown == 0 && exposed(level, top.above())) {
             float loss = (soaks(s) ? 4f : 1f) * days + (rain > 0 ? 0 : evaporation(level, top) * days);
             film.v -= loss;
-            soaked += Math.min(loss, film.v + loss);
+            float in = Math.min(loss, film.v + loss);
+            soaked += in;
+            if (soaks(s)) Groundwater.recharge(level, x, z, in);
             if (film.v <= 0.05f) removeCell(filmKey);
             else activate(filmKey);
         }
@@ -245,6 +254,7 @@ public final class WaterSim {
             float wet = Mth.clamp((SeasonClock.waterBalance + 1f) / 2f, 0f, 1f);
             float runoff = rain * runoffCoefficient(s) * (0.4f + 0.6f * wet);
             if (r.nextFloat() < runoff / RAIN_PARCEL) Runoff.addRain(level, x, z, RAIN_PARCEL);
+            if (soaks(s) || s.is(Blocks.MUD) || SnowColumn.isSnow(s)) Groundwater.recharge(level, x, z, rain - runoff); // the rest soaks in
         }
     }
 
@@ -488,7 +498,7 @@ public final class WaterSim {
     public static String stats() {
         float total = 0;
         for (Cell c : CELLS.values()) total += c.v;
-        return String.format("Water sim: %d cells (%d moving), %.0f blocks of water; rain added %.0f, evaporated %.0f, soaked in %.0f, reached the sea %.0f (blocks)",
-                CELLS.size(), ACTIVE.size(), total / 8, rained / 8, evaporated / 8, soaked / 8, toSea / 8);
+        return String.format("Water sim: %d cells (%d moving), %.0f blocks of water; rain added %.0f, evaporated %.0f, soaked in %.0f, seeped up %.0f, reached the sea %.0f (blocks)",
+                CELLS.size(), ACTIVE.size(), total / 8, rained / 8, evaporated / 8, soaked / 8, seeped / 8, toSea / 8);
     }
 }

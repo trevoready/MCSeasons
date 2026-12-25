@@ -58,6 +58,11 @@ public class SeasonState extends SavedData {
      * settling squeezes the air out, not the water, so it melts out with the pack.
      */
     public final Long2FloatOpenHashMap packed = new Long2FloatOpenHashMap();
+    /** Water table per 128x128 region (x>>7, 0, z>>7), 0..1 full. Regions never touched start at 0.7. */
+    public final Long2FloatOpenHashMap groundwater = new Long2FloatOpenHashMap();
+    { groundwater.defaultReturnValue(0.7f); }
+    /** Hillside springs fed by the water table. */
+    public final LongOpenHashSet springs = new LongOpenHashSet();
     /** Avalanche debris buried in snow, per column (x, 0, z): comes out when the snow melts. */
     public final Long2ObjectOpenHashMap<List<BlockState>> rubble = new Long2ObjectOpenHashMap<>();
 
@@ -102,6 +107,16 @@ public class SeasonState extends SavedData {
         }
         tag.putLongArray("packedPos", pk);
         tag.putIntArray("packedVal", pv);
+        long[] gk = new long[groundwater.size()];
+        int[] gv = new int[groundwater.size()];
+        i = 0;
+        for (var e : groundwater.long2FloatEntrySet()) {
+            gk[i] = e.getLongKey();
+            gv[i++] = Float.floatToIntBits(e.getFloatValue());
+        }
+        tag.putLongArray("groundPos", gk);
+        tag.putIntArray("groundVal", gv);
+        tag.putLongArray("springs", springs.toLongArray());
         ListTag rl = new ListTag();
         for (var e : rubble.long2ObjectEntrySet()) {
             CompoundTag c = new CompoundTag();
@@ -138,6 +153,10 @@ public class SeasonState extends SavedData {
         long[] pk = tag.getLongArray("packedPos");
         int[] pv = tag.getIntArray("packedVal");
         for (int i = 0; i < Math.min(pk.length, pv.length); i++) s.packed.put(pk[i], Float.intBitsToFloat(pv[i]));
+        long[] gk = tag.getLongArray("groundPos");
+        int[] gv = tag.getIntArray("groundVal");
+        for (int i = 0; i < Math.min(gk.length, gv.length); i++) s.groundwater.put(gk[i], Float.intBitsToFloat(gv[i]));
+        for (long l : tag.getLongArray("springs")) s.springs.add(l);
         var blocks = BuiltInRegistries.BLOCK.asLookup();
         for (Tag t : tag.getList("rubble", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;

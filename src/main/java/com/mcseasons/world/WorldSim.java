@@ -53,6 +53,7 @@ public final class WorldSim {
         WindTransport.resetBudget();
         SnowReactor.runInternal(() -> Runoff.tick(level));
         SnowReactor.runInternal(() -> WaterSim.tick(level));
+        if (WaterSim.enabled()) SnowReactor.runInternal(() -> Groundwater.tick(level));
     }
 
     /** Runs a burst of column updates around a point: fast-forwards weather effects for testing. */
