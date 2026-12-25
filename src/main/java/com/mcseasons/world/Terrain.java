@@ -4,6 +4,7 @@ import com.mcseasons.block.ModBlocks;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -23,22 +24,45 @@ public final class Terrain {
     /** Called once per tick (and during /seasons simulate bursts). */
     public static void clearCache() { GROUND.clear(); }
 
-    /** Top of the real ground in a column (first air above it): ignores leaves, leaf piles and snow. */
+    /**
+     * Top of the real ground in a column (first air above it), without the snow and leaf piles
+     * lying on it. Leaves count when they stand on the ground (a hedge or bush is a wall to the
+     * wind), but a tree crown with open air under it doesn't: the wind blows under it.
+     */
     public static int groundY(ServerLevel level, int x, int z) {
         long key = (long) x << 32 | (z & 0xFFFFFFFFL);
         int cached = GROUND.get(key);
         if (cached != Integer.MIN_VALUE) return cached;
-        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
         int minY = level.getMinBuildHeight();
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
+        y = skipLoose(level, m, y, minY);
+        if (LeafSpecies.isLeaves(level.getBlockState(m))) {
+            int top = y;
+            while (y > minY && LeafSpecies.isLeaves(level.getBlockState(m))) m.setY(--y);
+            BlockState under = level.getBlockState(m);
+            boolean hedge = !under.isAir() && !under.is(BlockTags.LOGS) && !SnowColumn.passable(under);
+            if (hedge) {
+                y = top;
+            } else {
+                y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+                m.setY(y);
+                y = skipLoose(level, m, y, minY);
+            }
+        }
+        if (GROUND.size() > 200_000) GROUND.clear();
+        GROUND.put(key, y + 1);
+        return y + 1;
+    }
+
+    /** Steps down past snow and leaf piles; leaves {@code m} on the first other block. */
+    private static int skipLoose(ServerLevel level, BlockPos.MutableBlockPos m, int y, int minY) {
         while (y > minY) {
             BlockState s = level.getBlockState(m);
             if (!SnowColumn.isSnow(s) && !s.is(ModBlocks.LEAF_PILE)) break;
             m.setY(--y);
         }
-        if (GROUND.size() > 200_000) GROUND.clear();
-        GROUND.put(key, y + 1);
-        return y + 1;
+        return y;
     }
 
     /**

@@ -3,6 +3,8 @@ package com.mcseasons.client;
 import com.mcseasons.season.SeasonClock;
 import com.mcseasons.weather.WindField;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -10,8 +12,18 @@ import net.minecraft.world.level.levelgen.Heightmap;
 public final class ClientAir {
     private ClientAir() {}
 
+    /** Ground height as the wind sees it: hedges standing on the ground count, tree crowns don't (as on the server). */
     public static int groundY(ClientLevel level, double x, double z) {
-        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z));
+        int bx = Mth.floor(x), bz = Mth.floor(z);
+        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+        int bare = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+        if (top == bare) return bare;
+        // Leaves on top: a hedge if they reach down to the ground without a gap.
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(bx, top - 1, bz);
+        while (m.getY() > bare && level.getBlockState(m).is(BlockTags.LEAVES)) m.move(0, -1, 0);
+        boolean hedge = m.getY() == bare && level.getBlockState(m).is(BlockTags.LEAVES)
+                && !level.getBlockState(m.below()).is(BlockTags.LOGS);
+        return hedge ? top : bare;
     }
 
     /**
