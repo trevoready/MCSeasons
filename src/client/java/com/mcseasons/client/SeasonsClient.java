@@ -55,7 +55,7 @@ public class SeasonsClient implements ClientModInitializer {
 
     /** Per-species leaf colours: replaces vanilla's providers, which colour every tree the same. */
     private static void registerFoliage() {
-        for (Block b : new Block[]{Blocks.OAK_LEAVES, Blocks.JUNGLE_LEAVES, Blocks.ACACIA_LEAVES, Blocks.DARK_OAK_LEAVES, Blocks.VINE}) {
+        for (Block b : new Block[]{Blocks.OAK_LEAVES, Blocks.JUNGLE_LEAVES, Blocks.MANGROVE_LEAVES, Blocks.ACACIA_LEAVES, Blocks.DARK_OAK_LEAVES, Blocks.VINE}) {
             LeafSpecies species = LeafSpecies.of(b.defaultBlockState());
             ColorProviderRegistry.BLOCK.register((state, level, pos, tint) -> {
                 if (level == null || pos == null) return FoliageColor.getDefaultColor();
