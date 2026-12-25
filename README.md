@@ -90,7 +90,7 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - Dry thunderstorms (wind and lightning, no rain) start fires; lightning catches best on the driest ground. Fire spreads downwind across grass and leaves **Burned Soil**, and stops when it reaches water or when it rains.
 - **Dryness is local.** How readily a spot burns depends on the season (summer worst, then autumn), the water balance, days since rain, the biome (savanna and badlands burn more, cold and jungle biomes less) and open sun. Snow, streams, ponds, floods or lakes within a few blocks make ground hard to light, so meltwater country stays green while dry hillsides burn.
 - **Crown fires:** in very dry, windy weather, flames leap 2–4 blocks downwind through the treetops, so forest fires outrun the ground fire.
-- Burned Soil sprouts saplings by itself, saplings on it grow several times faster, and it slowly turns back into grass.
+- Burned Soil sprouts saplings by itself, spaced at least 4 blocks apart and of the local kind (acacia in savannas, spruce in taiga and cold biomes, jungle, cherry, and birch or oak elsewhere). Saplings on it grow several times faster, and it slowly turns back into grass.
 
 Storms of any season push players around in the open and can strip leaves off trees.
 
