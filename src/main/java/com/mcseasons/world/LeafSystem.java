@@ -4,11 +4,13 @@ import com.mcseasons.ModParticles;
 import com.mcseasons.block.LeafColor;
 import com.mcseasons.block.LeafPileBlock;
 import com.mcseasons.block.ModBlocks;
+import com.mcseasons.block.SeasonProps;
 import com.mcseasons.config.SeasonsConfig;
 import com.mcseasons.season.SeasonClock;
 import com.mcseasons.weather.WindField;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -55,10 +57,18 @@ public final class LeafSystem {
         BlockState top = level.getBlockState(new BlockPos(x, topY, z));
         if (LeafSpecies.isLeaves(top) && !(top.hasProperty(LeavesBlock.PERSISTENT) && top.getValue(LeavesBlock.PERSISTENT))) {
             LeafSpecies species = LeafSpecies.of(top);
+            if (species.goesBare()) {
+                canopy(level, x, topY, z, species, r);
+                if (SeasonProps.isBare(level.getBlockState(new BlockPos(x, topY, z)))) return;
+            }
             float rate = species.shedRate(topY) * SeasonsConfig.get().leafRate * (0.4f + s * gust * 1.4f);
             if (r.nextFloat() < rate) {
                 level.sendParticles(ModParticles.FALLING_LEAF, x + 0.5, topY - 0.3, z + 0.5, 2 + r.nextInt(3), 0.4, 0.2, 0.4, 0);
-                if (WindTransport.budget()) release(level, x, topY - r.nextInt(2), z, species.colorNow(topY), r);
+                // Evergreens drop a trickle of old leaves; deciduous litter comes from going bare (below).
+                boolean petals = species == LeafSpecies.CHERRY && SeasonClock.season() == com.mcseasons.season.Season.SPRING;
+                if ((!species.goesBare() || petals) && r.nextFloat() < 0.3f && WindTransport.budget()) {
+                    release(level, x, topY - r.nextInt(2), z, species.colorNow(topY), r);
+                }
             }
             return;
         }
@@ -79,6 +89,38 @@ public final class LeafSystem {
             LeafPileBlock.removeLayer(level, pilePos, pile);
             level.sendParticles(ModParticles.FALLING_LEAF, x + 0.5, pilePos.getY() + 0.4, z + 0.5, 3, 0.4, 0.1, 0.4, 0.02);
             tumble(level, x, z, color, r, 4 + (int) (push * 20), true);
+        }
+    }
+
+    /**
+     * Brings the leaf blocks of a crown column in line with the season: each block has its own
+     * fixed threshold, so the canopy thins block by block and the same blocks come back first.
+     * Each block that drops its leaves can leave one layer of litter: a tree's litter is limited
+     * by its leaves, not by how long autumn lasts.
+     */
+    private static void canopy(ServerLevel level, int x, int topY, int z, LeafSpecies species, RandomSource r) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        int gap = 0;
+        for (int y = topY; y > topY - 12 && gap < 3; y--) {
+            BlockState s = level.getBlockState(m.set(x, y, z));
+            if (!s.hasProperty(SeasonProps.BARE) || LeafSpecies.of(s) != species) {
+                if (s.is(BlockTags.LOGS) || s.isAir()) { gap++; continue; } // through the branches
+                break;
+            }
+            gap = 0;
+            if (s.getValue(LeavesBlock.PERSISTENT)) continue; // hedges and builds keep theirs
+            float threshold = (Mth.getSeed(x, y, z) >>> 40 & 0xFFFF) / 65536f;
+            // Cherries flower in early spring, on the branch, before anything else is green.
+            boolean blooming = species == LeafSpecies.CHERRY && SeasonClock.season() == com.mcseasons.season.Season.SPRING;
+            boolean bare = !blooming && threshold < SeasonClock.shedFraction(y);
+            if (bare == s.getValue(SeasonProps.BARE)) continue;
+            level.setBlock(m, s.setValue(SeasonProps.BARE, bare), Block.UPDATE_CLIENTS);
+            if (bare) {
+                level.sendParticles(ModParticles.FALLING_LEAF, x + 0.5, y - 0.3, z + 0.5, 3, 0.4, 0.2, 0.4, 0);
+                if (r.nextFloat() < 0.5f * SeasonsConfig.get().leafRate && WindTransport.budget()) {
+                    release(level, x, y, z, species.colorNow(y), r);
+                }
+            }
         }
     }
 

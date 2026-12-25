@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "bare=false": {
+      "model": "minecraft:block/dark_oak_leaves"
+    },
+    "bare=true": {
+      "model": "mcseasons:block/bare_dark_oak_leaves"
+    }
+  }
+}

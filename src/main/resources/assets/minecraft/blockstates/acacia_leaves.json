@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "bare=false": {
+      "model": "minecraft:block/acacia_leaves"
+    },
+    "bare=true": {
+      "model": "mcseasons:block/bare_acacia_leaves"
+    }
+  }
+}

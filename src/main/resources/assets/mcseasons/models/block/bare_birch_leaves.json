@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "mcseasons:block/bare_birch_leaves"
+  }
+}

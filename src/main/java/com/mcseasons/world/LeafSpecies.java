@@ -46,11 +46,14 @@ public enum LeafSpecies {
 
     public static boolean isLeaves(BlockState s) { return s.is(BlockTags.LEAVES); }
 
+    /** Drops its leaves for the winter (shows bare twigs), rather than shedding a trickle. */
+    public boolean goesBare() { return deciduous && this != VINE; }
+
     /** Chance per sample that a leaf block of this kind at height y lets go of a leaf right now. */
     public float shedRate(int y) {
         float rate = 0f;
         Season season = SeasonClock.season();
-        if (deciduous) rate = SeasonClock.leafShed(y) * 0.35f;
+        if (deciduous) rate = SeasonClock.leafShed(y) * 0.35f; // falling-leaf particles; the litter comes from going bare
         if (this == CHERRY && season == Season.SPRING) {
             rate += 0.2f * Mth.sin((float) (Math.PI * Math.min(1.0, SeasonClock.seasonProgress() * 2))); // petal fall, early spring
         }

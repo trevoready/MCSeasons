@@ -40,6 +40,7 @@ public final class WindParticles {
             BlockState st = level.getBlockState(m);
             if (!LeafSpecies.isLeaves(st)) continue;
             if (st.hasProperty(LeavesBlock.PERSISTENT) && st.getValue(LeavesBlock.PERSISTENT)) continue;
+            if (com.mcseasons.block.SeasonProps.isBare(st)) continue; // nothing left to drop
             if (!level.getBlockState(m.below()).isAir()) continue;
             float rate = LeafSpecies.of(st).shedRate(m.getY());
             if (rate <= 0) continue;

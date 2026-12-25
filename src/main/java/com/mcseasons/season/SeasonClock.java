@@ -139,6 +139,20 @@ public final class SeasonClock {
         };
     }
 
+    /**
+     * Share of a deciduous tree's leaf blocks at height y that are bare right now, 0..1. They go
+     * once they've turned, from the hilltops down; a few dead leaves hang on into early winter;
+     * buds open in spring as the green-up line climbs past.
+     */
+    public static float shedFraction(int y) {
+        return switch (season()) {
+            case AUTUMN -> 0.92f * leafTurn(y) * (float) smoothstep(0.15, 0.95, seasonProgress());
+            case WINTER -> 0.92f + 0.08f * (float) smoothstep(0, 0.4, seasonProgress());
+            case SPRING -> leafTurn(y) >= 0.999f ? 1f : (float) Math.min(1, leafTurn(y) * 1.2);
+            case SUMMER -> 0f;
+        };
+    }
+
     public static float windStrength() {
         return (float) Math.sqrt(windX * windX + windZ * windZ);
     }
