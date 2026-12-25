@@ -57,6 +57,30 @@ public final class Rubble {
         debris.clear();
     }
 
+    /** Debris dropped into water settles on the bottom: logs and stones replace the deepest water there. */
+    static void sink(ServerLevel level, int x, int z, Direction dir, List<BlockState> debris) {
+        RandomSource r = level.random;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (BlockState b : debris) {
+            int bx = x + dir.getStepX() * r.nextInt(3) + (int) Math.round(r.nextGaussian());
+            int bz = z + dir.getStepZ() * r.nextInt(3) + (int) Math.round(r.nextGaussian());
+            if (!level.hasChunk(bx >> 4, bz >> 4)) continue;
+            int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, bx, bz) - 1;
+            int min = Math.max(level.getMinBuildHeight(), y - 40);
+            m.set(bx, y, bz);
+            if (!level.getFluidState(m).is(net.minecraft.tags.FluidTags.WATER)) continue; // landed on the shore: lost in the splash
+            while (m.getY() > min && level.getFluidState(m.below()).is(net.minecraft.tags.FluidTags.WATER)) m.move(0, -1, 0);
+            BlockPos bed = m.below();
+            if (!level.getBlockState(bed).isFaceSturdy(level, bed, Direction.UP)) continue;
+            if (b.hasProperty(RotatedPillarBlock.AXIS)) b = b.setValue(RotatedPillarBlock.AXIS, r.nextBoolean() ? Direction.Axis.X : Direction.Axis.Z);
+            if (b.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)) {
+                b = b.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
+            }
+            level.setBlock(m.immutable(), b, Block.UPDATE_ALL);
+        }
+        debris.clear();
+    }
+
     /** The snow over a column is gone: anything buried there comes out. */
     static void emerge(ServerLevel level, int x, int z) {
         SeasonState st = SeasonState.get(level.getServer());

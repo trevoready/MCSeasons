@@ -282,6 +282,7 @@ public final class AvalancheManager {
                 }
                 c.x = nx;
                 c.z = nz;
+                if (c.mass <= 0f) break; // went into the water
             }
         }
         merge(a);
@@ -309,6 +310,10 @@ public final class AvalancheManager {
         c.bx = x;
         c.bz = z;
         c.y = n.baseY();
+        if (level.getFluidState(n.support()).is(net.minecraft.tags.FluidTags.WATER)) {
+            plunge(a, c, n.support());
+            return true;
+        }
         // Scours the old snow it runs over: a fast flow digs deeper.
         int scoop = Math.min(n.depth(), 1 + (int) Math.sqrt(c.speed2()));
         if (scoop > 0) {
@@ -516,6 +521,22 @@ public final class AvalancheManager {
             BlockPos mid = new BlockPos((int) (sx / n), (int) (sy / n), (int) (sz / n));
             level.playSound(null, mid, SoundEvents.POWDER_SNOW_BREAK, SoundSource.BLOCKS, 6f, 0.3f);
         }
+    }
+
+    /**
+     * The flow runs into a lake or river: the snow churns into slush and melts into the water
+     * (with the water simulation on, the water rises by what it held), and what it carried sinks.
+     */
+    private static void plunge(Avalanche a, Cell c, BlockPos surface) {
+        ServerLevel level = a.level;
+        level.sendParticles(ParticleTypes.SPLASH, c.x, surface.getY() + 1.0, c.z, 20 + (int) Math.min(60, c.mass), 1.0, 0.4, 1.0, 0.2);
+        level.sendParticles(ParticleTypes.SNOWFLAKE, c.x, surface.getY() + 1.2, c.z, 10, 1.0, 0.5, 1.0, 0.05);
+        level.playSound(null, surface, SoundEvents.GENERIC_SPLASH, SoundSource.BLOCKS, 2f, 0.6f);
+        if (WaterSim.enabled()) {
+            WaterSim.addWater(level, c.bx, surface.getY() + 1, c.bz, c.mass * SeasonsConfig.get().meltwaterPerLayer);
+        }
+        if (c.debris != null && !c.debris.isEmpty()) Rubble.sink(level, c.bx, c.bz, c.dir(), c.debris);
+        c.mass = 0f;
     }
 
     /** A cell comes to rest: its snow runs out into a cone and the wreckage is buried in it. */
