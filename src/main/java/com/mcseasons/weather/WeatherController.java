@@ -55,9 +55,10 @@ public final class WeatherController {
 
         // --- storm intensity follows the sky ---
         float targetStorm;
-        if (level.isThundering()) targetStorm = st.stormPeak;
+        if (level.isThundering()) targetStorm = Math.min(1f, st.stormPeak);
         else if (st.dryStormTicks > 0) targetStorm = 0.7f;
-        else if (level.isRaining()) targetStorm = 0.3f;
+        else if (level.isRaining()) targetStorm = st.stormPeak * 0.4f; // a front's rain is as hard as its storm would be
+
         else targetStorm = 0f;
         st.storm += (targetStorm - st.storm) * 0.002f;
 

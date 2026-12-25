@@ -116,7 +116,8 @@ public final class SeasonsCommand {
         float i = FloatArgumentType.getFloat(c, "intensity");
         ServerLevel level = c.getSource().getServer().overworld();
         SeasonState st = SeasonState.get(c.getSource().getServer());
-        st.stormPeak = i;
+        // Without thunder the sky settles at 0.4 x the peak: pick the peak that holds this intensity.
+        st.stormPeak = i > 0.5f ? i : i / 0.4f;
         st.storm = i;
         st.weatherTimer = 12000;
         level.setWeatherParameters(0, 12000, true, i > 0.5f);
