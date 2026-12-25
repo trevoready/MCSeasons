@@ -161,6 +161,44 @@ public record SnowColumn(int x, int z, int topSnowY, int depth, BlockPos support
         return removed;
     }
 
+    /**
+     * The snow stacked from {@code fromY} upward lost what held it: it drops down the column
+     * and lands as snow on whatever is below (falling-block entities would turn snow that lands
+     * on a partial layer into dropped items). Anyone underneath gets buried in it. Returns the
+     * layers that fell.
+     */
+    public static int dropStack(ServerLevel level, int x, int fromY, int z) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, fromY, z);
+        int layers = 0;
+        int top = Math.min(level.getMaxBuildHeight() - 1, fromY + 64);
+        while (m.getY() <= top) {
+            int k = layersOf(level.getBlockState(m));
+            if (k == 0) break;
+            layers += k;
+            level.setBlock(m, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            m.move(0, 1, 0);
+        }
+        if (layers == 0) return 0;
+        int floor = AvalancheManager.columnBelow(level, x, z, fromY - 1).baseY();
+        // Look down from the top of the gap it left: never onto a roof or ledge above it.
+        int landed = addLayersBelow(level, x, z, m.getY() - 1, layers);
+        var box = new net.minecraft.world.phys.AABB(x, floor, z, x + 1, fromY, z + 1);
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, box)) {
+            e.hurt(level.damageSources().fallingBlock(null), Math.min(6f, 0.5f + layers / 8f));
+        }
+        return landed;
+    }
+
+    /** Adds n layers to the column at x/z looking down from startY, ignoring anything above (a tunnel floor, a room). */
+    static int addLayersBelow(ServerLevel level, int x, int z, int startY, int n) {
+        int added = 0;
+        for (int i = 0; i < n; i++) {
+            if (!AvalancheManager.columnBelow(level, x, z, startY).addLayer(level)) break;
+            added++;
+        }
+        return added;
+    }
+
     /** Adds n layers to the column at x/z (re-reading it each time). Returns how many landed. */
     public static int addLayers(ServerLevel level, int x, int z, int n) {
         int added = 0;

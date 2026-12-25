@@ -140,11 +140,7 @@ public final class Collapse {
         FallingBlockEntity fb = FallingBlockEntity.fall(level, p, s);
         fb.setHurtsEntities(2f, 20);
         // Snow lying on it comes down too.
-        BlockPos up = p.above();
-        while (SnowColumn.isSnow(level.getBlockState(up))) {
-            FallingBlockEntity.fall(level, up, level.getBlockState(up));
-            up = up.above();
-        }
+        SnowColumn.dropStack(level, p.getX(), p.getY() + 1, p.getZ());
     }
 
     /** Something built: not terrain, plants, snow, fluids, trees' leaves or things with no body (torches). */

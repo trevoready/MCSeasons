@@ -9,7 +9,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -170,14 +169,9 @@ public final class SnowReactor {
             boolean unsupported = below.isAir()
                     || (below.canBeReplaced() && below.getFluidState().isEmpty() && !SnowColumn.isSnow(below));
             if (!unsupported) continue;
-            int yy = y;
-            while (yy <= top && SnowColumn.isSnow(level.getBlockState(m.set(x, yy, z)))) {
-                FallingBlockEntity fb = FallingBlockEntity.fall(level, m.immutable(), level.getBlockState(m));
-                fb.setHurtsEntities(1f, 10);
-                yy++;
-            }
+            // Snow crumbles as it drops: it lands as layers, not as a flying cube.
+            SnowColumn.dropStack(level, x, y, z);
             any = true;
-            y = yy;
         }
         if (any) {
             level.playSound(null, new BlockPos(x, y0, z), SoundEvents.SNOW_BREAK, SoundSource.BLOCKS, 1f, 0.7f);

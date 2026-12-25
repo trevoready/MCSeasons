@@ -108,12 +108,10 @@ public final class StructureLoad {
             level.destroyBlock(pos, true);
         }
         // Snow on top comes down with it.
-        BlockPos p = pos.above();
-        while (SnowColumn.isSnow(level.getBlockState(p))) {
-            FallingBlockEntity.fall(level, p, level.getBlockState(p));
-            p = p.above();
-        }
+        SnowColumn.dropStack(level, pos.getX(), pos.getY() + 1, pos.getZ());
         if (falls) {
+            Collapse.queue(pos); // what it held up (walls, furniture) may go next
+
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos q = pos.relative(d);
                 if (QUEUED.add(q.asLong())) PENDING.add(new Pending(level, q));
