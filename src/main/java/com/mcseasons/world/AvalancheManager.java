@@ -147,22 +147,26 @@ public final class AvalancheManager {
         q.enqueue(BlockPos.asLong(sx, 0, sz));
         seen.add(BlockPos.asLong(sx, 0, sz));
         int released = 0;
+        long seed = BlockPos.asLong(sx, 0, sz);
         while (!q.isEmpty() && a.cells.size() < max) {
             long k = q.dequeueLong();
             int x = BlockPos.getX(k), z = BlockPos.getZ(k);
             if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            // The break itself has already let go (its snow is the first cell), so the crack
+            // always runs on from there, even though only the bed layer is left on it.
             SnowColumn c = SnowColumn.of(level, x, z);
-            if (c.depth() < cfg.avalancheSlabLayers) continue; // thin snow: the crack stops here
-            if (!level.getBlockState(c.support()).is(SeasonTags.AVALANCHE_TERRAIN)) continue;
-            int[] fall = fallLine(level, c);
-            if (fall == null) continue; // flat ground holds its snow
-            int took = c.removeLayers(level, c.depth() - 1); // the bed layer stays: the slab slides on it
-            if (took <= 0) continue;
-            a.cells.add(new Cell(x, z, c.baseY(), took, fall[0] * 0.3f, fall[1] * 0.3f));
-            released++;
-            if (released % 6 == 0) {
-                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SNOW_BLOCK.defaultBlockState()),
-                        x + 0.5, c.baseY() + 0.5, z + 0.5, 6, 0.5, 0.2, 0.5, 0.05);
+            int[] fall = c.depth() >= cfg.avalancheSlabLayers
+                    && level.getBlockState(c.support()).is(SeasonTags.AVALANCHE_TERRAIN) ? fallLine(level, c) : null;
+            if (fall == null && k != seed) continue; // thin snow or flat ground: the crack stops here
+            int took = fall == null ? 0 : c.removeLayers(level, c.depth() - 1); // the bed layer stays: the slab slides on it
+            if (took <= 0 && k != seed) continue;
+            if (took > 0) {
+                a.cells.add(new Cell(x, z, c.baseY(), took, fall[0] * 0.3f, fall[1] * 0.3f));
+                released++;
+                if (released % 6 == 0) {
+                    level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SNOW_BLOCK.defaultBlockState()),
+                            x + 0.5, c.baseY() + 0.5, z + 0.5, 6, 0.5, 0.2, 0.5, 0.05);
+                }
             }
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 int nx = x + d.getStepX(), nz = z + d.getStepZ();
