@@ -63,9 +63,12 @@ public final class SeasonsConfigScreen {
                 .setSaveConsumer(v -> c.maxSnowDepthLayers = v).build());
         snow.addEntry(e.startIntSlider(t("Roof capacity (layers)"), c.roofCapacityLayers, 1, 64).setDefaultValue(d.roofCapacityLayers)
                 .setSaveConsumer(v -> c.roofCapacityLayers = v).build());
-        snow.addEntry(e.startIntSlider(t("Slide difference (layers)"), c.slideDifferenceLayers, 1, 16).setDefaultValue(d.slideDifferenceLayers)
-                .setTooltip(t("A pile this much taller than its neighbour slides onto it."))
+        snow.addEntry(e.startIntSlider(t("Powder slope (layers/block)"), c.slideDifferenceLayers, 1, 16).setDefaultValue(d.slideDifferenceLayers)
+                .setTooltip(t("Steepest slope cold snow holds: a pile more than this taller than its neighbour slides. 8 = 45 degrees."))
                 .setSaveConsumer(v -> c.slideDifferenceLayers = v).build());
+        snow.addEntry(e.startIntSlider(t("Wet snow slope (layers/block)"), c.wetSlideDifferenceLayers, 1, 16).setDefaultValue(d.wetSlideDifferenceLayers)
+                .setTooltip(t("The same for wet snow near melting, which slumps lower. 5 = about 30 degrees."))
+                .setSaveConsumer(v -> c.wetSlideDifferenceLayers = v).build());
         snow.addEntry(e.startIntSlider(t("Ledge hold (layers)"), c.corniceLayers, 0, 64).setDefaultValue(d.corniceLayers)
                 .setTooltip(t("Snow a flat edge holds before spilling over. Stair roofs always shed."))
                 .setSaveConsumer(v -> c.corniceLayers = v).build());

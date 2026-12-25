@@ -207,6 +207,11 @@ public final class SnowDrift {
      * How much harder wet snow is to move: 1 for cold powder, up to 3 for snow near melting.
      * Uses the biome's temperature with the season and altitude applied.
      */
+    /** 0 for cold powder, 1 for snow at the melting point. */
+    public static float wetness(Level level, BlockPos pos) {
+        return (stickiness(level, pos) - 1f) / 2f;
+    }
+
     public static float stickiness(Level level, BlockPos pos) {
         float t = level.getBiome(pos).value().getBaseTemperature() + SeasonClock.temperatureOffset()
                 - Math.max(0, pos.getY() - 80) * 0.00125f;

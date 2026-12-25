@@ -72,8 +72,13 @@ public class SeasonsConfig {
     public int maxSnowDepthLayers = 32;
     /** Layers a flat roof holds before it breaks. */
     public int roofCapacityLayers = 8;
-    /** A pile this many layers taller than its neighbour slides. */
-    public int slideDifferenceLayers = 2;
+    /**
+     * Steepest slope cold powder holds, in layers of height per block (8 = 45 degrees). A pile
+     * more than this taller than its neighbour slides.
+     */
+    public int slideDifferenceLayers = 8;
+    /** The same for wet snow near melting, which slumps at a gentler angle (5 = about 30 degrees). */
+    public int wetSlideDifferenceLayers = 5;
     /** Layers a non-steep edge holds before snow spills over it. */
     public int corniceLayers = 8;
     /** Snow a tree crown holds before the rest drops through the branches to the ground. */
@@ -173,6 +178,11 @@ public class SeasonsConfig {
             // Avalanche force became energy (layers x speed squared) with slab avalanches.
             if (instance.avalancheTreeForce == 150f) instance.avalancheTreeForce = 60f;
             instance.configVersion = 4;
+        }
+        if (instance.configVersion < 5) {
+            // The slide rule was 2 layers per block (14 degrees); real snow holds 30-45 degrees.
+            if (instance.slideDifferenceLayers == 2) instance.slideDifferenceLayers = 8;
+            instance.configVersion = 5;
         }
         save();
     }

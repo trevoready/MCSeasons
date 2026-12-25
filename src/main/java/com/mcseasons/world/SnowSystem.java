@@ -149,10 +149,10 @@ public final class SnowSystem {
     }
 
     /**
-     * Avalanche rule: a pile {@code slideDifferenceLayers} taller than its neighbour slides onto it.
-     * Over an edge, flat roofs and ledges hold a cornice; steep (stair) roofs dump everything.
+     * Snow slides where the slope is steeper than its angle of repose (see {@link #repose}): 45
+     * degrees for cold powder, about 30 for wet snow. Over an edge, flat roofs and ledges hold a
+     * cornice; steep (stair) roofs dump everything. Returns how many layers moved.
      */
-    /** Returns how many layers moved. */
     public static int trySlide(ServerLevel level, SnowColumn c, RandomSource r, int depth) {
         if (c.depth() <= 0 || depth > 3) return 0;
         SeasonsConfig cfg = SeasonsConfig.get();
@@ -174,6 +174,7 @@ public final class SnowSystem {
         }
         // A ledge or roof edge holds a cornice, but a post, a wall top or a ridge end with
         // drops on several sides can only keep a thin cap: the rest falls off.
+        int repose = repose(level, c);
         int hold = openSides >= 3 ? Math.min(2, cfg.corniceLayers) : openSides == 2 ? Math.min(4, cfg.corniceLayers) : cfg.corniceLayers;
         for (int i = 0; i < 4; i++) {
             Direction d = Direction.from2DDataValue((start + i) & 3);
@@ -181,11 +182,13 @@ public final class SnowSystem {
             if (n == null) continue;
             int diff = c.surface() - n.surface();
             int drop = c.baseY() - n.baseY();
-            // Snow only ever moves downhill: the neighbour's surface must be lower.
-            if (diff < cfg.slideDifferenceLayers) continue;
+            // Snow only moves where the slope is steeper than it can stand at. A stair roof is
+            // slick and pitched: it sheds anything more than a light dusting.
+            int limit = steep ? 2 : repose;
+            if (diff <= limit) continue;
             int amt = 0;
             if (drop <= 0) {
-                amt = diff / 2;
+                amt = (diff - limit + 1) / 2; // just enough to bring the slope back to the angle of repose
             } else if (steep) {
                 amt = c.depth();
             } else if (c.depth() > hold) {
@@ -235,11 +238,24 @@ public final class SnowSystem {
     /**
      * Snow pouring off a ledge or cliff. Each couple of layers runs down the pile at the foot,
      * always to the lowest neighbour, until the slope is gentle enough to hold it
-     * ({@code slideDifferenceLayers} per block), so the foot of a cliff builds a cone. It keeps
+     * (the angle of repose, see {@link #repose}), so the foot of a cliff builds a cone. It keeps
      * a little momentum in the direction it fell. Returns how many layers landed.
      */
+    /**
+     * Angle of repose, in layers of height per block: cold powder holds 45 degrees
+     * ({@code slideDifferenceLayers}), wet snow near melting slumps to about 30
+     * ({@code wetSlideDifferenceLayers}).
+     */
+    static int repose(ServerLevel level, SnowColumn c) {
+        SeasonsConfig cfg = SeasonsConfig.get();
+        float wet = SnowDrift.wetness(level, new BlockPos(c.x(), c.surfaceBlockY(), c.z()));
+        int dry = Math.max(1, cfg.slideDifferenceLayers);
+        int soggy = Math.max(1, cfg.wetSlideDifferenceLayers);
+        return Math.max(1, Math.round(dry + (soggy - dry) * wet));
+    }
+
     static int spill(ServerLevel level, int x, int z, int layers, Direction dir, RandomSource r) {
-        int repose = Math.max(1, SeasonsConfig.get().slideDifferenceLayers);
+        int repose = repose(level, SnowColumn.of(level, x, z));
         int cap = SeasonsConfig.get().maxSnowDepthLayers * 2;
         int landed = 0;
         while (layers > 0) {
@@ -256,7 +272,7 @@ public final class SnowSystem {
                     if (!level.hasChunk(nx >> 4, nz >> 4)) continue;
                     SnowColumn n = SnowColumn.of(level, nx, nz);
                     int diff = cur.surface() - n.surface();
-                    boolean tooSteep = diff >= repose || (diff >= 1 && cur.depth() >= cap);
+                    boolean tooSteep = diff > repose || (diff >= 1 && cur.depth() >= cap);
                     if (!tooSteep) continue;
                     int score = diff + (d == dir ? 1 : 0);
                     if (score > bestScore) {
