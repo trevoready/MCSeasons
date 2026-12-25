@@ -66,6 +66,14 @@ public final class ModBlocks {
             new net.minecraft.world.level.block.SlabBlock(BlockBehaviour.Properties.ofFullCopy(TREATED_PLANKS)));
     public static final Block TREATED_FENCE = register("treated_fence",
             new net.minecraft.world.level.block.FenceBlock(BlockBehaviour.Properties.ofFullCopy(TREATED_PLANKS)));
+    public static final Block TREATED_DOOR = register("treated_door", new net.minecraft.world.level.block.DoorBlock(
+            net.minecraft.world.level.block.state.properties.BlockSetType.OAK,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_DOOR).mapColor(MapColor.TERRACOTTA_GREEN)));
+    public static final Block TREATED_TRAPDOOR = register("treated_trapdoor", new net.minecraft.world.level.block.TrapDoorBlock(
+            net.minecraft.world.level.block.state.properties.BlockSetType.OAK,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_TRAPDOOR).mapColor(MapColor.TERRACOTTA_GREEN)));
+    public static final Block TREATED_FENCE_GATE = register("treated_fence_gate", new net.minecraft.world.level.block.FenceGateBlock(
+            net.minecraft.world.level.block.state.properties.WoodType.OAK, BlockBehaviour.Properties.ofFullCopy(TREATED_PLANKS)));
 
     public static final Item LEAF_PILE_ITEM = item("leaf_pile", LEAF_PILE);
     public static final Item THIN_ICE_ITEM = item("thin_ice", THIN_ICE);
@@ -76,6 +84,11 @@ public final class ModBlocks {
     public static final Item TREATED_STAIRS_ITEM = item("treated_stairs", TREATED_STAIRS);
     public static final Item TREATED_SLAB_ITEM = item("treated_slab", TREATED_SLAB);
     public static final Item TREATED_FENCE_ITEM = item("treated_fence", TREATED_FENCE);
+    public static final Item TREATED_DOOR_ITEM = Registry.register(BuiltInRegistries.ITEM,
+            ResourceLocation.fromNamespaceAndPath(SeasonsMod.MOD_ID, "treated_door"),
+            new net.minecraft.world.item.DoubleHighBlockItem(TREATED_DOOR, new Item.Properties()));
+    public static final Item TREATED_TRAPDOOR_ITEM = item("treated_trapdoor", TREATED_TRAPDOOR);
+    public static final Item TREATED_FENCE_GATE_ITEM = item("treated_fence_gate", TREATED_FENCE_GATE);
 
     private static Block register(String name, Block block) {
         return Registry.register(BuiltInRegistries.BLOCK, ResourceLocation.fromNamespaceAndPath(SeasonsMod.MOD_ID, name), block);
@@ -90,7 +103,7 @@ public final class ModBlocks {
         FlammableBlockRegistry.getDefaultInstance().add(LEAF_PILE, 60, 100);
         FlammableBlockRegistry.getDefaultInstance().add(ROTTEN_WOOD, 5, 20);
         // Treated lumber still burns, but catches less readily than raw wood.
-        for (Block b : new Block[]{TREATED_PLANKS, TREATED_STAIRS, TREATED_SLAB, TREATED_FENCE}) {
+        for (Block b : new Block[]{TREATED_PLANKS, TREATED_STAIRS, TREATED_SLAB, TREATED_FENCE, TREATED_FENCE_GATE}) {
             FlammableBlockRegistry.getDefaultInstance().add(b, 3, 10);
         }
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.BUILDING_BLOCKS).register(e -> {
@@ -98,6 +111,9 @@ public final class ModBlocks {
             e.accept(TREATED_STAIRS_ITEM);
             e.accept(TREATED_SLAB_ITEM);
             e.accept(TREATED_FENCE_ITEM);
+            e.accept(TREATED_FENCE_GATE_ITEM);
+            e.accept(TREATED_DOOR_ITEM);
+            e.accept(TREATED_TRAPDOOR_ITEM);
         });
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.NATURAL_BLOCKS).register(e -> {
             e.accept(LEAF_PILE_ITEM);

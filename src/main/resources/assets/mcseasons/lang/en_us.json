@@ -12,5 +12,8 @@
   "item.mcseasons.wood_preservative": "Wood Preservative",
   "item.mcseasons.wood_preservative.tooltip": "Craft with planks, or use on built wood to stop it rotting",
   "item.mcseasons.wood_preservative.treated": "Treated %s wooden blocks: they won't rot",
-  "item.mcseasons.wood_preservative.already": "Already treated"
+  "item.mcseasons.wood_preservative.already": "Already treated",
+  "block.mcseasons.treated_door": "Treated Door",
+  "block.mcseasons.treated_trapdoor": "Treated Trapdoor",
+  "block.mcseasons.treated_fence_gate": "Treated Fence Gate"
 }

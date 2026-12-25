@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/door_bottom_left_open",
+  "textures": {
+    "bottom": "mcseasons:block/treated_door_bottom",
+    "top": "mcseasons:block/treated_door_top"
+  }
+}

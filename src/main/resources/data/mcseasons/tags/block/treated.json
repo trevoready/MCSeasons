@@ -3,6 +3,9 @@
     "mcseasons:treated_planks",
     "mcseasons:treated_stairs",
     "mcseasons:treated_slab",
-    "mcseasons:treated_fence"
+    "mcseasons:treated_fence",
+    "mcseasons:treated_door",
+    "mcseasons:treated_trapdoor",
+    "mcseasons:treated_fence_gate"
   ]
 }
