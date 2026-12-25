@@ -22,7 +22,8 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - A deep leaf pile breaks your fall (8 layers = no damage).
 
 **Winter**
-- Nothing in `#mcseasons:winter_dormant` grows (crops, saplings, cane, cactus, ...), unless block light is at least `greenhouseLight` (a greenhouse).
+- **Seasons depend on the climate.** Temperate and cold biomes get the full swing from summer to winter. Warm biomes get much less of it: jungles, deserts, savannas and badlands never see snow, and their winters are only cooler.
+- Where winter freezes, nothing in `#mcseasons:winter_dormant` grows (crops, saplings, cane, cactus, ...) unless it's in a greenhouse: block light at least `greenhouseLight` **and** a roof overhead (glass works). A torch beside an open field doesn't count. Crops in mild-winter biomes keep growing.
 - Snow builds up in layers and then becomes snow blocks. Its load is checked against the roof underneath (see `snowDestruction`).
 - Steep (stair) roofs shed their snow over the edge. Flat roofs and ledges hold up to `corniceLayers` first, but a post, a wall top or the end of a ridge, with drops on several sides, keeps only a thin cap.
 - **Snow settles.** Deep snow packs down under its own weight, faster the deeper it is, so steady snowfall levels off at about two blocks instead of piling up without end (`snowSettling`).

@@ -126,7 +126,7 @@ public final class WaterSystem {
     }
 
     private static float biomeTemp(Biome biome, BlockPos pos) {
-        return biome.getBaseTemperature() + SeasonClock.temperatureOffset();
+        return biome.getBaseTemperature() + SeasonClock.temperatureOffset(biome.getBaseTemperature());
     }
 
     private static void surface(ServerLevel level, BlockPos pos, Holder<Biome> biome, RandomSource r) {

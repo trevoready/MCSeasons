@@ -16,12 +16,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(BlockBehaviour.BlockStateBase.class)
 public abstract class BlockStateBaseMixin {
-    /** Winter: nothing grows, unless it's lit like a greenhouse. */
+    /**
+     * Winter: nothing grows where it's freezing, unless it's in a greenhouse (lit, with a roof
+     * over it: glass counts, open sky doesn't). Warm biomes with mild winters keep growing.
+     */
     @Inject(method = "randomTick", at = @At("HEAD"), cancellable = true)
     private void mcseasons$winterDormancy(ServerLevel level, BlockPos pos, RandomSource random, CallbackInfo ci) {
         if (!SeasonClock.dormancyActive) return;
         BlockBehaviour.BlockStateBase self = (BlockBehaviour.BlockStateBase) (Object) this;
         if (!self.is(SeasonTags.WINTER_DORMANT) || level.dimension() != Level.OVERWORLD) return;
-        if (level.getBrightness(LightLayer.BLOCK, pos) < SeasonsConfig.get().greenhouseLight) ci.cancel();
+        if (com.mcseasons.season.Climate.at(level.getBiome(pos).value(), pos) >= com.mcseasons.season.Climate.FREEZE + 0.05f) return;
+        boolean lit = level.getBrightness(LightLayer.BLOCK, pos) >= SeasonsConfig.get().greenhouseLight;
+        boolean roofed = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ()) > pos.getY() + 1;
+        if (!(lit && roofed)) ci.cancel();
     }
 }

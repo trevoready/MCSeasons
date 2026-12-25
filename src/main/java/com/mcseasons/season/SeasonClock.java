@@ -40,7 +40,21 @@ public final class SeasonClock {
         return p - Math.floor(p);
     }
 
-    /** Smooth temperature offset: holds steady mid-season, blends around season boundaries. */
+    /**
+     * The season's offset for a biome of this base temperature. Temperate and cold biomes get the
+     * full swing; warm ones (jungle, desert, savanna) much less, so the tropics stay snow-free and
+     * a desert winter is only cooler.
+     */
+    public static float temperatureOffset(float baseTemp) {
+        return temperatureOffset() * swing(baseTemp);
+    }
+
+    /** 1 up to plains warmth (0.8), down to 0.3 by jungle warmth (1.0) and beyond. */
+    public static float swing(float baseTemp) {
+        return (float) (1.0 - 0.7 * Math.max(0, Math.min(1, (baseTemp - 0.8) / 0.2)));
+    }
+
+    /** Smooth temperature offset for a temperate biome: holds steady mid-season, blends around season boundaries. */
     public static float temperatureOffset() {
         double x = yearProgress() * 4 - 0.5; // integers land on season midpoints
         int i = (int) Math.floor(x);

@@ -213,7 +213,8 @@ public final class SnowDrift {
     }
 
     public static float stickiness(Level level, BlockPos pos) {
-        float t = level.getBiome(pos).value().getBaseTemperature() + SeasonClock.temperatureOffset()
+        float base = level.getBiome(pos).value().getBaseTemperature();
+        float t = base + SeasonClock.temperatureOffset(base)
                 - Math.max(0, pos.getY() - 80) * 0.00125f;
         float wet = Mth.clamp((t + 0.2f) / 0.35f, 0f, 1f);
         return 1f + wet * 2f;
