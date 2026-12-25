@@ -13,6 +13,7 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -33,6 +34,8 @@ public final class WaterSystem {
     private WaterSystem() {}
 
     private static final int FILL_LIMIT = 400;
+    /** Seasonal temperature below which open sea starts to freeze (fresh water freezes at 0.15). */
+    private static final float SEA_FREEZE = -0.45f;
 
     public static void process(ServerLevel level, int x, int z, RandomSource r) {
         SeasonsConfig cfg = SeasonsConfig.get();
@@ -53,7 +56,7 @@ public final class WaterSystem {
 
         if (WaterSim.enabled()) {
             // Finite water: rain, evaporation and flow are the water simulation's job; ice is still ours.
-            if (cold && cfg.ice && isSurfaceWater(level, pos)) tryFreeze(level, pos, biome.value(), r);
+            if (cold && cfg.ice && isSurfaceWater(level, pos)) tryFreeze(level, pos, biome, r);
             else WaterSim.visit(level, x, z, r);
             droughtFarmland(level, pos, cfg, r);
             return;
@@ -61,7 +64,7 @@ public final class WaterSystem {
         if (!cold && s.is(Blocks.WATER) && Runoff.dry(level, pos, r)) return; // meltwater ponds soak away
         if (isSurfaceWater(level, pos)) {
             if (cold && cfg.ice) {
-                tryFreeze(level, pos, biome.value(), r);
+                tryFreeze(level, pos, biome, r);
                 return;
             }
             if (cfg.waterEnabled()) surface(level, pos, biome, r);
@@ -101,8 +104,15 @@ public final class WaterSystem {
         return b.is(BiomeTags.IS_OCEAN) || b.is(BiomeTags.IS_DEEP_OCEAN) || b.is(BiomeTags.IS_BEACH);
     }
 
-    /** Lakes freeze from the shore in: water only freezes next to land or existing ice. */
-    private static void tryFreeze(ServerLevel level, BlockPos pos, Biome biome, RandomSource r) {
+    /**
+     * Lakes freeze from the shore in: water only freezes next to land or existing ice. Sea water
+     * is salty and keeps moving, so it needs far harder frost (about -2 C rather than 0): only
+     * the frozen oceans, and seas in a very cold spell, ice over.
+     */
+    private static void tryFreeze(ServerLevel level, BlockPos pos, Holder<Biome> holder, RandomSource r) {
+        Biome biome = holder.value();
+        if (isOceanic(holder) && !holder.is(Biomes.FROZEN_OCEAN) && !holder.is(Biomes.DEEP_FROZEN_OCEAN)
+                && biomeTemp(biome, pos) > SEA_FREEZE) return;
         if (level.getBrightness(LightLayer.BLOCK, pos.above()) >= 10) return;
         boolean shore = false;
         for (Direction d : Direction.Plane.HORIZONTAL) {
