@@ -16,6 +16,8 @@ public final class SeasonTags {
     public static final TagKey<Block> AVALANCHE_TERRAIN = tag("avalanche_terrain");
     /** Plants that snow covers instead of skipping. */
     public static final TagKey<Block> SNOW_BURIES = tag("snow_buries");
+    /** Plants snow settles over and that come back when it melts (flowers, saplings). */
+    public static final TagKey<Block> SNOW_COVERS = tag("snow_covers");
     /** Blocks that stop growing in winter. */
     public static final TagKey<Block> WINTER_DORMANT = tag("winter_dormant");
     /** Ground that wildfire can run across and scorch. */

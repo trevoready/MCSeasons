@@ -41,7 +41,7 @@ public record SnowColumn(int x, int z, int topSnowY, int depth, BlockPos support
     static boolean passable(BlockState s) {
         if (s.isAir()) return true;
         if (!s.getFluidState().isEmpty()) return false;
-        return s.canBeReplaced() || s.is(SeasonTags.SNOW_BURIES);
+        return s.canBeReplaced() || s.is(SeasonTags.SNOW_BURIES) || s.is(SeasonTags.SNOW_COVERS);
     }
 
     public static SnowColumn of(ServerLevel level, int x, int z) {
@@ -133,6 +133,8 @@ public record SnowColumn(int x, int z, int topSnowY, int depth, BlockPos support
         if (!passable(level.getBlockState(pos))) return false;
         BlockState snow = Blocks.SNOW.defaultBlockState();
         if (!snow.canSurvive(level, pos)) return false;
+        BlockState was = level.getBlockState(pos);
+        if (was.is(SeasonTags.SNOW_COVERS)) Rubble.coverPlant(level, x, z, was);
         level.setBlock(pos, snow, Block.UPDATE_ALL);
         return true;
     }

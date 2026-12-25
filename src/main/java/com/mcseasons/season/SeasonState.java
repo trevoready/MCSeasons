@@ -65,6 +65,8 @@ public class SeasonState extends SavedData {
     public final LongOpenHashSet springs = new LongOpenHashSet();
     /** Avalanche debris buried in snow, per column (x, 0, z): comes out when the snow melts. */
     public final Long2ObjectOpenHashMap<List<BlockState>> rubble = new Long2ObjectOpenHashMap<>();
+    /** Flowers and saplings under the snow, per column (x, 0, z): they come back when it melts. */
+    public final Long2ObjectOpenHashMap<BlockState> buriedPlants = new Long2ObjectOpenHashMap<>();
 
     public int runoffCount() { return runoff.size() + streams.size(); }
 
@@ -127,6 +129,13 @@ public class SeasonState extends SavedData {
             rl.add(c);
         }
         tag.put("rubble", rl);
+        ListTag pl = new ListTag();
+        for (var e : buriedPlants.long2ObjectEntrySet()) {
+            CompoundTag c = NbtUtils.writeBlockState(e.getValue());
+            c.putLong("mcseasonsPos", e.getLongKey());
+            pl.add(c);
+        }
+        tag.put("buriedPlants", pl);
         return tag;
     }
 
@@ -163,6 +172,10 @@ public class SeasonState extends SavedData {
             List<BlockState> list = new ArrayList<>();
             for (Tag b : c.getList("b", Tag.TAG_COMPOUND)) list.add(NbtUtils.readBlockState(blocks, (CompoundTag) b));
             if (!list.isEmpty()) s.rubble.put(c.getLong("p"), list);
+        }
+        for (Tag t : tag.getList("buriedPlants", Tag.TAG_COMPOUND)) {
+            CompoundTag c = (CompoundTag) t;
+            s.buriedPlants.put(c.getLong("mcseasonsPos"), NbtUtils.readBlockState(blocks, c));
         }
         return s;
     }

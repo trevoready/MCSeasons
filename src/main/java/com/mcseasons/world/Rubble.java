@@ -81,9 +81,29 @@ public final class Rubble {
         debris.clear();
     }
 
+    /** Snow settles over a flower or sapling: it waits under the snow. */
+    static void coverPlant(ServerLevel level, int x, int z, BlockState plant) {
+        SeasonState st = SeasonState.get(level.getServer());
+        if (st.buriedPlants.size() >= 100_000) return; // lost to the cold
+        st.buriedPlants.put(BlockPos.asLong(x, 0, z), plant);
+        st.setDirty();
+    }
+
     /** The snow over a column is gone: anything buried there comes out. */
     static void emerge(ServerLevel level, int x, int z) {
         SeasonState st = SeasonState.get(level.getServer());
+        if (!st.buriedPlants.isEmpty()) {
+            BlockState plant = st.buriedPlants.remove(BlockPos.asLong(x, 0, z));
+            if (plant != null) {
+                st.setDirty();
+                SnowColumn c = SnowColumn.of(level, x, z);
+                BlockPos at = new BlockPos(x, c.baseY(), z);
+                BlockState here = level.getBlockState(at);
+                if ((here.isAir() || here.canBeReplaced()) && here.getFluidState().isEmpty() && plant.canSurvive(level, at)) {
+                    level.setBlock(at, plant, Block.UPDATE_ALL);
+                }
+            }
+        }
         if (st.rubble.isEmpty()) return;
         List<BlockState> list = st.rubble.remove(BlockPos.asLong(x, 0, z));
         if (list == null) return;

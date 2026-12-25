@@ -34,6 +34,7 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
   - **Drifts:** behind a wall, hedge or ridge, a drift builds up to the obstacle's top and tapers downwind at about 1 in 6, out to six times its height. Once a drift is full, snow skims over it and carries on. Lee slopes get loaded and windward slopes get stripped; in front of walls, snow builds a ramp.
   - **Wet snow:** cold powder blows in a breeze, but wet snow near melting needs a gale, and wind-packed snow blocks need more wind than loose layers.
   - Snow that lands on open water melts into it.
+- Snow buries short grass and ferns, and settles over flowers, saplings, mushrooms and pink petals (`#mcseasons:snow_covers`), which come back where they were when the snow melts. Crops stay clear: farmland can't hold snow.
 - Blizzards freeze exposed players (frost overlay plus heart damage) and double hunger. Leather armour or a nearby fire, lit campfire, furnace or lava protects you.
 - The snowpack reacts: dig into a drift, blow it up, or remove the block holding it, and the taller snow around the gap slumps in over a few seconds.
 - Unsupported snow falls: dig out the bottom of a snow stack, tunnel into a drift or undercut a snowy ledge, and the snow blocks above drop like sand (setting `snowBlockGravity`; turn it off to keep snow-block roofs like igloos up).
