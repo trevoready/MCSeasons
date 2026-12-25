@@ -106,7 +106,7 @@ public final class SeasonsConfigScreen {
                 .setSaveConsumer(v -> c.riverDrainRate = v).build());
         melt.addEntry(bool(e, "Wood rots in water", c.woodRot, d.woodRot,
                 "Flooded wood rots: planks fastest, logs slowly. Rotten wood crumbles if it stays wet.", v -> c.woodRot = v));
-        melt.addEntry(e.startFloatField(t("Wood rot speed"), c.woodRotRate).setDefaultValue(d.woodRotRate).setMin(0).setMax(50)
+        melt.addEntry(e.startFloatField(t("Wood rot speed"), c.woodRotRate).setDefaultValue(d.woodRotRate).setMin(0).setMax(1000)
                 .setSaveConsumer(v -> c.woodRotRate = v).build());
         melt.addEntry(bool(e, "Structures collapse", c.structuralCollapse, d.structuralCollapse,
                 "When rot or an avalanche takes out supports, what they held up falls. FULL_COLLAPSE also fails overlong spans.",

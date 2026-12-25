@@ -46,6 +46,13 @@ public class SeasonState extends SavedData {
     public final Long2FloatOpenHashMap rot = new Long2FloatOpenHashMap();
     /** Built wood brushed with preservative: it never rots. */
     public final LongOpenHashSet treated = new LongOpenHashSet();
+    /** Wood players placed: only this rots, so villages, shipwrecks and mineshafts last. */
+    public final LongOpenHashSet placedWood = new LongOpenHashSet();
+    private static final int MAX_PLACED_WOOD = 250_000;
+
+    public void markPlacedWood(net.minecraft.core.BlockPos p) {
+        if (placedWood.size() < MAX_PLACED_WOOD && placedWood.add(p.asLong())) setDirty();
+    }
     /** Avalanche debris buried in snow, per column (x, 0, z): comes out when the snow melts. */
     public final Long2ObjectOpenHashMap<List<BlockState>> rubble = new Long2ObjectOpenHashMap<>();
 
@@ -79,6 +86,7 @@ public class SeasonState extends SavedData {
         }
         tag.putLongArray("rotPos", rk);
         tag.putLongArray("treated", treated.toLongArray());
+        tag.putLongArray("placedWood", placedWood.toLongArray());
         tag.putIntArray("rotVal", rv);
         ListTag rl = new ListTag();
         for (var e : rubble.long2ObjectEntrySet()) {
@@ -112,6 +120,7 @@ public class SeasonState extends SavedData {
         int[] rv = tag.getIntArray("rotVal");
         for (int i = 0; i < Math.min(rk.length, rv.length); i++) s.rot.put(rk[i], Float.intBitsToFloat(rv[i]));
         for (long l : tag.getLongArray("treated")) s.treated.add(l);
+        for (long l : tag.getLongArray("placedWood")) s.placedWood.add(l);
         var blocks = BuiltInRegistries.BLOCK.asLookup();
         for (Tag t : tag.getList("rubble", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;

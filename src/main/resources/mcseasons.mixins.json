@@ -5,6 +5,7 @@
   "mixins": [
     "BiomeMixin",
     "BlockFallOnMixin",
+    "BlockItemMixin",
     "BlockStateBaseMixin",
     "ExplosionMixin",
     "FireBlockMixin",

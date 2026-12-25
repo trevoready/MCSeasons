@@ -136,6 +136,7 @@ public class SeasonsConfig {
     // --- Wood rot ---
     /** Wood that stands in water rots (planks fastest), turns to rotten wood and finally crumbles. */
     public boolean woodRot = true;
+    /** 1 = real-ish: a plank with one face in flood water rots through in about 3 years. 10 = ten times faster. */
     public float woodRotRate = 1.0f;
     /** Parts of a structure that lose their support (rot, avalanches) fall. With FULL_COLLAPSE, overlong spans fail too. */
     public boolean structuralCollapse = true;

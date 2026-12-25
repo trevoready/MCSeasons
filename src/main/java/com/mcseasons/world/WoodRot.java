@@ -27,14 +27,18 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * which is weak (it breaks under a snow load and carries little span) and crumbles away if it
  * stays wet; slabs, stairs, fences and doors simply crumble. Whatever a crumbled block held up
  * is then checked by {@link Collapse}.
+ *
+ * <p>It takes years: about three for a plank with one face in flood water, a year soaked
+ * through, a decade where a lake laps at it. Only wood players placed rots; the world's own
+ * docks, huts and shipwrecks are spared.</p>
  */
 public final class WoodRot {
     private WoodRot() {}
 
     private static final int SCAN_DEPTH = 20;
     private static final int MAX_TRACKED = 50000;
-    /** Rot per column visit for a plank with one face in flood water at mild temperatures. */
-    private static final float BASE_RATE = 0.025f;
+    /** Years for a plank with one face in flood water, at mild temperatures, to rot through. */
+    private static final float PLANK_YEARS = 3f;
 
     /** Called from the column simulation. */
     public static void columnTick(ServerLevel level, int x, int z, RandomSource r) {
@@ -51,6 +55,7 @@ public final class WoodRot {
             if (!rotten && (!s.is(SeasonTags.ROTS) || s.is(SeasonTags.TREATED))) continue;
             if (st == null) st = SeasonState.get(level.getServer());
             if (!rotten && st.treated.contains(m.asLong())) continue; // brushed with preservative
+            if (!rotten && !st.placedWood.contains(m.asLong())) continue; // the world's own wood is spared
             float wet = wetness(level, m.immutable(), s, st);
             if (wet <= 0) continue;
             if (!rotten && s.is(BlockTags.LOGS) && livingTree(level, m.immutable())) continue;
@@ -84,7 +89,11 @@ public final class WoodRot {
             case WINTER -> 0.4f;
         };
         if (level.getBiome(p).value().coldEnoughToSnow(p)) temp = 0.1f; // frozen: next to nothing
-        float add = BASE_RATE * cfg.woodRotRate * material * temp * Math.min(3f, wet);
+        // A column is visited every 256 / columnsPerChunkPerTick ticks on average: rot per visit is
+        // that share of the years it takes. Soaked through (wet 3) is three times a single face.
+        float yearTicks = 4f * Math.max(1, cfg.daysPerSeason) * 24000f;
+        float perVisit = 256f / (Math.max(0.01f, cfg.columnsPerChunkPerTick) * yearTicks);
+        float add = perVisit / PLANK_YEARS * cfg.woodRotRate * material * temp * Math.min(3f, wet);
         long key = p.asLong();
         if (!st.rot.containsKey(key) && st.rot.size() >= MAX_TRACKED) return;
         float v = st.rot.get(key) + add;
@@ -97,6 +106,7 @@ public final class WoodRot {
             return;
         }
         st.rot.remove(key);
+        st.placedWood.remove(key);
         if (!rotten && (s.is(BlockTags.PLANKS) || s.is(BlockTags.LOGS) || s.is(net.minecraft.world.level.block.Blocks.BAMBOO_MOSAIC)
                 || s.is(net.minecraft.world.level.block.Blocks.BAMBOO_BLOCK))) {
             level.setBlock(p, ModBlocks.ROTTEN_WOOD.defaultBlockState(), Block.UPDATE_ALL);
@@ -133,7 +143,7 @@ public final class WoodRot {
     }
 
     /** Forget rot on blocks that have been replaced. */
-    private static int treatedCursor, rotCursor;
+    private static int treatedCursor, rotCursor, placedCursor;
 
     public static void validate(ServerLevel level) {
         SeasonState st = SeasonState.get(level.getServer());
@@ -150,6 +160,21 @@ public final class WoodRot {
             BlockPos p = BlockPos.of(ti.nextLong());
             if (level.isLoaded(p) && !level.getBlockState(p).is(SeasonTags.ROTS)) {
                 ti.remove();
+                st.setDirty();
+            }
+        }
+        // Placed wood that has since been broken: forget it.
+        var pi = st.placedWood.iterator();
+        if (!st.placedWood.isEmpty()) {
+            placedCursor %= st.placedWood.size();
+            pi.skip(placedCursor);
+            placedCursor += 2000;
+        }
+        int pc = 0;
+        while (pi.hasNext() && pc++ < 2000) {
+            BlockPos p = BlockPos.of(pi.nextLong());
+            if (level.isLoaded(p) && !level.getBlockState(p).is(SeasonTags.ROTS)) {
+                pi.remove();
                 st.setDirty();
             }
         }

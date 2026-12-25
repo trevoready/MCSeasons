@@ -67,7 +67,7 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
   - **Gutters:** water on roofs, paths and floors drains away instead of pooling; only real ground (dirt, stone, sand, gravel, clay, farmland) holds a pond.
   - Meltwater never turns into permanent springs: vanilla's infinite-water rule is switched off next to it, so everything it made dries up again.
 
-- **Wood rots in water.** Wooden blocks standing in water rot (`woodRot`). Each wet face speeds it up. Flood water rots wood about three times faster than a lake lapping at a jetty. Warmth speeds rot up and frost nearly stops it.
+- **Wood rots in water, slowly.** Wooden blocks you place that stand in water rot (`woodRot`). It takes years: about three for a plank with one face in flood water, one year for a soaked-through plank, a decade at a lake's edge (`woodRotRate` scales this). The world's own wood (villages, docks, shipwrecks, and wood placed before this version) never rots. Each wet face speeds it up. Flood water rots wood about three times faster than a lake lapping at a jetty. Warmth speeds rot up and frost nearly stops it.
   - **Planks and everything made from them rot about three times faster than whole logs.** Living trees never rot.
   - Rotted planks and logs turn into **Rotten Wood**: soft, crumbly and weak (it breaks under a full snow load and carries only a short span). Slabs, stairs, fences and doors just crumble.
   - Rotten wood that stays wet crumbles away completely. A flooded wooden house rots from the waterline up.
