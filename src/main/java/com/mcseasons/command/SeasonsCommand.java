@@ -181,9 +181,11 @@ public final class SeasonsCommand {
         ServerLevel level = c.getSource().getServer().overworld();
         int columns = IntegerArgumentType.getInteger(c, "columns");
         int x = Mth.floor(c.getSource().getPosition().x), z = Mth.floor(c.getSource().getPosition().z);
-        long t0 = System.nanoTime();
-        int done = WorldSim.simulateAt(level, x, z, SeasonsConfig.get().simulationRadius, columns);
-        say(c, String.format(Locale.ROOT, "Simulated %d columns around %d %d in %.0f ms", done, x, z, (System.nanoTime() - t0) / 1e6));
+        CommandSourceStack src = c.getSource();
+        // Run over the next ticks (20 ms each) so a big fast-forward can't stall the server.
+        WorldSim.queueSimulation(x, z, SeasonsConfig.get().simulationRadius, columns,
+                msg -> src.sendSuccess(() -> Component.literal(msg), false));
+        say(c, String.format(Locale.ROOT, "Simulating %d columns around %d %d over the next ticks...", columns, x, z));
         return 1;
     }
 

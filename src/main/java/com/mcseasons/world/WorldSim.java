@@ -48,12 +48,51 @@ public final class WorldSim {
             Collapse.tick(level);
         });
         if (level.getGameTime() % 600 == 0) WoodRot.validate(level);
+        if (!JOBS.isEmpty()) SnowReactor.runInternal(() -> runJobs(level));
         SnowReactor.tick(level.getGameTime());
         PlayerClimate.tick(level);
         WindTransport.resetBudget();
         SnowReactor.runInternal(() -> Runoff.tick(level));
         SnowReactor.runInternal(() -> WaterSim.tick(level));
         if (WaterSim.enabled()) SnowReactor.runInternal(() -> Groundwater.tick(level));
+    }
+
+    /** A fast-forward in progress: run a slice each tick so the server keeps ticking. */
+    private static final class Job {
+        final int cx, cz, radius, total;
+        int left, done;
+        final long start = System.nanoTime();
+        final java.util.function.Consumer<String> report;
+        Job(int cx, int cz, int radius, int columns, java.util.function.Consumer<String> report) {
+            this.cx = cx; this.cz = cz; this.radius = radius; this.total = columns; this.left = columns; this.report = report;
+        }
+    }
+
+    private static final java.util.ArrayDeque<Job> JOBS = new java.util.ArrayDeque<>();
+    /** Milliseconds of each tick a fast-forward may use. */
+    private static final long SLICE_NANOS = 20_000_000L;
+
+    /** Queues a fast-forward of {@code columns} column updates around a point; reports when finished. */
+    public static void queueSimulation(int cx, int cz, int radius, int columns, java.util.function.Consumer<String> report) {
+        JOBS.add(new Job(cx, cz, radius, columns, report));
+    }
+
+    public static void clearJobs() { JOBS.clear(); }
+
+    private static void runJobs(ServerLevel level) {
+        Job j = JOBS.peek();
+        if (j == null) return;
+        long end = System.nanoTime() + SLICE_NANOS;
+        while (j.left > 0 && System.nanoTime() < end) {
+            int n = Math.min(j.left, 256);
+            j.done += simulateAt(level, j.cx, j.cz, j.radius, n);
+            j.left -= n;
+        }
+        if (j.left <= 0) {
+            JOBS.poll();
+            j.report.accept(String.format(java.util.Locale.ROOT, "Simulated %d columns around %d %d in %.1f s",
+                    j.done, j.cx, j.cz, (System.nanoTime() - j.start) / 1e9));
+        }
     }
 
     /** Runs a burst of column updates around a point: fast-forwards weather effects for testing. */

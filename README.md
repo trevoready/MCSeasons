@@ -162,7 +162,7 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 - `/seasons wind <degrees> <strength>`: 0° = east, 90° = south; lasts 5 minutes
 - `/seasons water <-1..1>`: force a drought or a flood
 - `/seasons avalanche <layers>`: release one in front of you
-- `/seasons simulate <columns>`: fast-forward the world simulation around you
+- `/seasons simulate <columns>`: fast-forward the world simulation around you. Big runs are spread over the following ticks (20 ms each) and report when done, so the server keeps running
 - `/seasons snowstats`: snow depth report around you (average and deepest columns, spikes)
 - `/seasons profile`: snow depth and surface height of the 40 columns downwind of you, to see the shape of a drift
 
