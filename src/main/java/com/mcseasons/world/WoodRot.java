@@ -133,10 +133,18 @@ public final class WoodRot {
     }
 
     /** Forget rot on blocks that have been replaced. */
+    private static int treatedCursor, rotCursor;
+
     public static void validate(ServerLevel level) {
         SeasonState st = SeasonState.get(level.getServer());
         // Treated wood that has been broken or replaced forgets its treatment.
+        // Each pass checks the next 2000 entries, so big worlds get all of theirs looked at in turn.
         var ti = st.treated.iterator();
+        if (!st.treated.isEmpty()) {
+            treatedCursor %= st.treated.size();
+            ti.skip(treatedCursor);
+            treatedCursor += 2000;
+        }
         int tc = 0;
         while (ti.hasNext() && tc++ < 2000) {
             BlockPos p = BlockPos.of(ti.nextLong());
@@ -147,6 +155,9 @@ public final class WoodRot {
         }
         if (st.rot.isEmpty()) return;
         var it = st.rot.long2FloatEntrySet().fastIterator();
+        rotCursor %= st.rot.size();
+        it.skip(rotCursor);
+        rotCursor += 2000;
         int checked = 0;
         while (it.hasNext() && checked++ < 2000) {
             BlockPos p = BlockPos.of(it.next().getLongKey());

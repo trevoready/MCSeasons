@@ -49,6 +49,7 @@ public class SeasonsMod implements ModInitializer {
             StructureLoad.clear();
             com.mcseasons.world.SnowReactor.clear();
             PlayerClimate.clear();
+            com.mcseasons.world.LeafSystem.clear();
         });
         LOGGER.info("MC Seasons loaded");
     }

@@ -40,6 +40,8 @@ public class WoodPreservativeItem extends Item {
         BlockPos start = ctx.getClickedPos();
         var clicked = ctx.getLevel().getBlockState(start);
         if (!clicked.is(SeasonTags.ROTS) || clicked.is(SeasonTags.TREATED)) return InteractionResult.PASS;
+        // Wood only rots in the overworld (where the seasons run): elsewhere there is nothing to treat.
+        if (ctx.getLevel().dimension() != net.minecraft.world.level.Level.OVERWORLD) return InteractionResult.PASS;
         if (!(ctx.getLevel() instanceof ServerLevel level)) return InteractionResult.SUCCESS;
         SeasonState st = SeasonState.get(level.getServer());
         if (st.treated.contains(start.asLong())) {

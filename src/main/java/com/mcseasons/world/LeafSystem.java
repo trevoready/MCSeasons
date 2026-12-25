@@ -46,7 +46,7 @@ public final class LeafSystem {
 
     public static void process(ServerLevel level, int x, int z, RandomSource r) {
         long time = level.getGameTime();
-        if (level.isRaining()) lastWetTick = time;
+        wet(level);
         float s = SeasonClock.windStrength();
         float gust = WindField.gust(x, z, time, SeasonClock.windX, SeasonClock.windZ, SeasonClock.storm);
 
@@ -84,8 +84,15 @@ public final class LeafSystem {
 
     /** Whether leaves are wet: during rain and for two minutes after. Wet leaves stick. */
     public static boolean wet(ServerLevel level) {
-        if (level.isRaining()) lastWetTick = level.getGameTime();
-        return level.getGameTime() - lastWetTick < 2400;
+        long now = level.getGameTime();
+        // A different world (or /time set back) can put us before the last wet tick: forget it.
+        if (now < lastWetTick) lastWetTick = Long.MIN_VALUE / 2;
+        if (level.isRaining()) lastWetTick = now;
+        return now - lastWetTick < 2400;
+    }
+
+    public static void clear() {
+        lastWetTick = Long.MIN_VALUE / 2;
     }
 
     // ------------------------------------------------------------------ flight
