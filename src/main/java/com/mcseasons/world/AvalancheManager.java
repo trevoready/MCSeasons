@@ -100,6 +100,8 @@ public final class AvalancheManager {
     private static final class Avalanche {
         final ServerLevel level;
         final List<Cell> cells = new ArrayList<>();
+        /** Stopped: what's left is laid down a few cells per tick, not all at once. */
+        boolean settling;
         /** Snow surface (layers) of the bed, cached for one step. */
         final Long2IntOpenHashMap surf = new Long2IntOpenHashMap();
         /** Flow thickness (layers) per column at the start of the step. */
@@ -197,15 +199,18 @@ public final class AvalancheManager {
         return bx == 0 && bz == 0 ? null : new int[]{bx, bz};
     }
 
+    private static final int DEPOSITS_PER_TICK = 12;
+
     public static void tick(long gameTime) {
         if (gameTime % 2 != 0) return;
         Iterator<Avalanche> it = ACTIVE.iterator();
         while (it.hasNext()) {
             Avalanche a = it.next();
-            if (!step(a)) {
-                for (Cell c : a.cells) deposit(a, c);
-                it.remove();
-            }
+            if (!a.settling && step(a)) continue;
+            a.settling = true;
+            // Each deposit runs its snow out into a cone: spread a big front's over several ticks.
+            for (int i = 0; i < DEPOSITS_PER_TICK && !a.cells.isEmpty(); i++) deposit(a, a.cells.remove(a.cells.size() - 1));
+            if (a.cells.isEmpty()) it.remove();
         }
     }
 

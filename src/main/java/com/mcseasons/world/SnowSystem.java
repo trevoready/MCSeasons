@@ -259,7 +259,9 @@ public final class SnowSystem {
         int cap = SeasonsConfig.get().maxSnowDepthLayers * 2;
         int landed = 0;
         while (layers > 0) {
-            int parcel = Math.min(layers, 2);
+            // Big dumps run down in bigger parcels (up to a block): fewer walks, same cone, and the
+            // slide rule trims any lump left on top.
+            int parcel = Math.min(layers, Math.max(2, Math.min(8, layers / 16)));
             layers -= parcel;
             SnowColumn cur = SnowColumn.of(level, x, z);
             for (int step = 0; step < 24; step++) {
