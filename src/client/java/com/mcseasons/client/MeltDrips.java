@@ -1,6 +1,7 @@
 package com.mcseasons.client;
 
 import com.mcseasons.config.SeasonsConfig;
+import com.mcseasons.world.Heat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -28,7 +29,6 @@ public final class MeltDrips {
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
         int cx = (int) Math.floor(cam.x), cz = (int) Math.floor(cam.z);
         boolean sunny = level.isDay() && level.getRainLevel(1f) < 0.2f;
-        int torch = SeasonsConfig.get().torchMeltLight;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
 
         for (int i = 0; i < 40; i++) {
@@ -42,13 +42,15 @@ public final class MeltDrips {
             if (sup.isAir() || !sup.getFluidState().isEmpty()) continue;
             BlockPos snow = support.above();
 
-            float rate;
-            if (!level.getBiome(snow).value().coldEnoughToSnow(snow)
-                    && com.mcseasons.season.SeasonClock.meltFactor(snow.getY()) > 0) rate = 0.6f;  // thaw (below the spring snowline)
-            else if (level.getBrightness(LightLayer.BLOCK, support.below()) >= torch - 3) rate = 0.3f; // heated house
-            else if (sunny && level.canSeeSky(snow)) rate = 0.08f;                            // sun on a frosty day
-            else continue;
-            if (r.nextFloat() > rate) continue;
+            boolean thaw = !level.getBiome(snow).value().coldEnoughToSnow(snow)
+                    && com.mcseasons.season.SeasonClock.meltFactor(snow.getY()) > 0; // below the spring snowline
+            if (thaw) {
+                if (r.nextFloat() > 0.6f) continue;
+            } else if (r.nextFloat() < 0.3f && Heat.atPoint(level, support.below()) >= 0.15f) {
+                // heated house: a fire, furnace or torches under the roof (not glowstone)
+            } else if (!(sunny && level.canSeeSky(snow) && r.nextFloat() < 0.08f)) {
+                continue; // otherwise only sun on a frosty day
+            }
 
             // Under an overhang the water drips straight off the underside.
             if (level.getBlockState(support.below()).isAir()) {

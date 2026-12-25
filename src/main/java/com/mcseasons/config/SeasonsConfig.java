@@ -89,8 +89,6 @@ public class SeasonsConfig {
     /** Layers that must spill at once off natural terrain to start an avalanche. */
     public int avalancheTriggerLayers = 6;
     public int maxActiveAvalanches = 4;
-    /** Block light at or above this melts snow and stops it settling (torches). */
-    public int torchMeltLight = 10;
     /** Longest an icicle grows, in blocks. */
     public int icicleMaxLength = 3;
 

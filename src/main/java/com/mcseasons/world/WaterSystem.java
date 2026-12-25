@@ -113,7 +113,7 @@ public final class WaterSystem {
         Biome biome = holder.value();
         if (isOceanic(holder) && !holder.is(Biomes.FROZEN_OCEAN) && !holder.is(Biomes.DEEP_FROZEN_OCEAN)
                 && biomeTemp(biome, pos) > SEA_FREEZE) return;
-        if (level.getBrightness(LightLayer.BLOCK, pos.above()) >= 10) return;
+        if (Heat.atPoint(level, pos.above()) >= 0.25f) return; // a fire or torch on the bank keeps it open
         boolean shore = false;
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockState n = level.getBlockState(pos.relative(d));

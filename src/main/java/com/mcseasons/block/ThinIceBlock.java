@@ -43,7 +43,7 @@ public class ThinIceBlock extends IceBlock {
     @Override
     protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         boolean cold = level.getBiome(pos).value().coldEnoughToSnow(pos);
-        if (!cold || level.getBrightness(LightLayer.BLOCK, pos) > 11) {
+        if (!cold || com.mcseasons.world.Heat.atPoint(level, pos.above()) >= 0.5f) {
             int age = state.getValue(AGE);
             if (age == 0 || random.nextInt(3) == 0) {
                 level.setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());

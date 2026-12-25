@@ -89,8 +89,6 @@ public final class SeasonsConfigScreen {
                 .setSaveConsumer(v -> c.avalancheTreeForce = v).build());
         snow.addEntry(bool(e, "Avalanche rubble", c.avalancheRubble, d.avalancheRubble,
                 "Trees and smashed blocks are buried in the avalanche deposit and left as rubble when it melts.", v -> c.avalancheRubble = v));
-        snow.addEntry(e.startIntSlider(t("Torch melt light level"), c.torchMeltLight, 1, 15).setDefaultValue(d.torchMeltLight)
-                .setSaveConsumer(v -> c.torchMeltLight = v).build());
 
         // --- Meltwater ---
         ConfigCategory melt = b.getOrCreateCategory(t("Meltwater"));

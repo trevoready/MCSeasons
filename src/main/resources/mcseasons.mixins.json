@@ -10,6 +10,7 @@
     "FireBlockMixin",
     "FlowingFluidInvoker",
     "FlowingFluidMixin",
+    "IceBlockMixin",
     "LevelChunkMixin",
     "PlayerMixin",
     "SaplingBlockMixin",

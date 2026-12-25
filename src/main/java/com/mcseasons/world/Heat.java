@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CandleBlock;
@@ -23,7 +24,7 @@ public final class Heat {
     public static final int RANGE = 6;
 
     /** How hot a source block is (a torch is 1). Unlit campfires, furnaces and candles are 0. */
-    static float power(BlockState s) {
+    public static float power(BlockState s) {
         if (!s.is(SeasonTags.HEAT_SOURCES)) return 0f;
         if (s.hasProperty(BlockStateProperties.LIT) && !s.getValue(BlockStateProperties.LIT)) return 0f;
         if (s.is(Blocks.LAVA) || s.is(BlockTags.FIRE)) return 3f;
@@ -32,6 +33,27 @@ public final class Heat {
         if (s.is(Blocks.LANTERN) || s.is(Blocks.SOUL_LANTERN)) return 0.8f;
         if (s.getBlock() instanceof CandleBlock) return 0.25f * s.getValue(CandleBlock.CANDLES);
         return 1f;
+    }
+
+    /**
+     * Heat at one spot (an icicle, a water surface, an eave): 0 none, about 1 right beside a
+     * torch. Same falloff as for snow; only looks for sources where there is block light.
+     */
+    public static float atPoint(Level level, BlockPos pos) {
+        if (level.getBrightness(LightLayer.BLOCK, pos) < 3) return 0f;
+        float heat = 0f;
+        int r = RANGE - 1;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            if (dx * dx + dz * dz > r * r) continue;
+            for (int dy = -3; dy <= 3; dy++) {
+                float p = power(level.getBlockState(m.set(pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz)));
+                if (p <= 0f) continue;
+                float d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+                heat += p * Math.max(0f, 1f - d / RANGE);
+            }
+        }
+        return heat;
     }
 
     /**

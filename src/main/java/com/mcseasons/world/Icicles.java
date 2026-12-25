@@ -75,7 +75,7 @@ public final class Icicles {
             length++;
         }
         boolean cold = level.getBiome(tip).value().coldEnoughToSnow(tip);
-        boolean torch = level.getBrightness(LightLayer.BLOCK, tip) >= cfg.torchMeltLight;
+        boolean torch = Heat.atPoint(level, tip) >= 0.5f; // a fire or torch close by
         if (!cold || torch || !cfg.icicles) {
             boolean sun = SunUtil.isSunlit(level, tip);
             if (r.nextFloat() > (sun || torch ? 0.8f : 0.35f)) return;
@@ -145,10 +145,13 @@ public final class Icicles {
         return snow;
     }
 
-    /** Meltwater is running: the sun is on the snow, or warmth from a lit building reaches the eave. */
+    /**
+     * Meltwater is running: the sun is on the snow, or warmth from a heated building (a fire,
+     * furnace or torches inside) reaches the roof. Cold lights like glowstone don't count.
+     */
     private static boolean dripping(ServerLevel level, BlockPos snow, BlockPos hang) {
         if (SunUtil.isSunlit(level, snow.above())) return true;
-        return level.getBrightness(LightLayer.BLOCK, hang) >= 7;
+        return Math.max(Heat.atPoint(level, snow.below(2)), Heat.atPoint(level, hang)) >= 0.15f;
     }
 
     /** The space under the eave opens onto the sky, so it is an outside edge and not a ceiling. */
