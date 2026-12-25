@@ -113,26 +113,54 @@ public final class Runoff {
         }
         // A melted layer is only a tenth of a unit of water: collect it per 2x2 patch and send
         // it downhill once there's a parcel's worth, rather than tracing thousands of sips.
-        long key = BlockPos.asLong(x >> 1, 0, z >> 1);
-        float vol = MELT.addTo(key, layers * cfg.meltwaterPerLayer) + layers * cfg.meltwaterPerLayer;
-        if (vol < MIN_PARCEL) return;
-        MELT.remove(key);
-        if (QUEUE.size() >= QUEUE_LIMIT) {
-            WeatherController.addMeltwater(level.getServer(), (int) (vol / Math.max(0.01f, cfg.meltwaterPerLayer))); // soaks in instead
-            return;
-        }
-        QUEUE.add(new Parcel(x, z, vol));
+        pool(level, x, z, layers * cfg.meltwaterPerLayer);
     }
 
     /** Rain that ran off the land here (finite water mode): it heads downhill like meltwater. */
     public static void addRain(ServerLevel level, int x, int z, float units) {
-        if (QUEUE.size() >= QUEUE_LIMIT) return; // soaks in
-        QUEUE.add(new Parcel(x, z, units));
+        pool(level, x, z, units);
+    }
+
+    /** Most water one patch holds back while the queue is full; past it, the rest soaks in. */
+    private static final float POOL_MAX = 8f;
+
+    /**
+     * Collects water per 2x2 patch and sends it downhill once there's a parcel's worth. When the
+     * queue is full it keeps collecting and goes later as one bigger parcel, so a big thaw costs
+     * fewer traces instead of losing water.
+     */
+    private static void pool(ServerLevel level, int x, int z, float units) {
+        long key = BlockPos.asLong(x >> 1, 0, z >> 1);
+        float vol = MELT.addTo(key, units) + units;
+        if (vol < MIN_PARCEL) return;
+        if (QUEUE.size() >= QUEUE_LIMIT) {
+            if (vol <= POOL_MAX) return; // wait for room
+            MELT.put(key, POOL_MAX);
+            float over = vol - POOL_MAX;
+            if (WaterSim.enabled()) Groundwater.recharge(level, x, z, over);
+            else WeatherController.addMeltwater(level.getServer(), (int) (over / Math.max(0.01f, SeasonsConfig.get().meltwaterPerLayer)));
+            return;
+        }
+        MELT.remove(key);
+        QUEUE.add(new Parcel(x, z, vol));
+    }
+
+    /** Sends patches that held water back while the queue was full, now there's room. */
+    private static void flushPools() {
+        var it = MELT.long2FloatEntrySet().fastIterator();
+        while (it.hasNext() && QUEUE.size() < QUEUE_LIMIT / 2) {
+            var e = it.next();
+            if (e.getFloatValue() < MIN_PARCEL) continue;
+            long k = e.getLongKey();
+            QUEUE.add(new Parcel(BlockPos.getX(k) * 2, BlockPos.getZ(k) * 2, e.getFloatValue()));
+            it.remove();
+        }
     }
 
     /** Once per server tick. */
     public static void tick(ServerLevel level) {
         SURFACE.clear();
+        if (level.getGameTime() % 100 == 0 && !MELT.isEmpty()) flushPools();
         SeasonsConfig cfg = SeasonsConfig.get();
         int budget = cfg.runoffParcelsPerTick;
         while (budget-- > 0 && !QUEUE.isEmpty()) trace(level, QUEUE.poll());
