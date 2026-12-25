@@ -55,7 +55,9 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 **Spring**
 - **The thaw climbs the mountains.** Snow melts in the valleys first. A spring snowline rises from the valley floors to the high peaks by three quarters of the way through spring. Above it, snow and lake ice stay frozen and icicles keep growing; just below it, melting is slow.
 - Trees leaf out the same way: valleys go green first and the green climbs to the treeline over the first 60% of spring.
-- Snow in direct sunlight melts quickly. The game casts a ray toward the sun, so snow in shade lasts much longer.
+- **Melt follows the temperature.** The further above freezing it is, the faster snow melts; afternoons are a few degrees warmer than the hours before dawn, so a spring thaw runs by day and stops at night. Rain on snow speeds the melt up.
+- Snow in direct sunlight melts much faster, and bright sun softens it even a little below freezing. The game casts a ray toward the sun, so snow in shade lasts much longer.
+- Deep snow packs down under its own weight. Packing squeezes out air, not water, so an old settled snowpack gives up more meltwater per layer than fresh snow.
 - Roofs and ledges drip as their snow melts: off the underside of overhangs and over the lip of every edge (client particles).
 - **Snowmelt runoff.** Every melted layer of snow becomes meltwater (`meltwaterPerLayer`: fresh snow is about 10:1 snow to water, so a block of snow melts to a tenth of a block of water) that runs downhill along the ground, under the snowpack, off roofs and down mountainsides:
   - **Streams:** where enough water keeps passing the same spot on natural ground, a stream appears and cascades down the slope. Streams dry up within a minute or so of the melt stopping.

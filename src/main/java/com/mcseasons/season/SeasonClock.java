@@ -153,6 +153,15 @@ public final class SeasonClock {
         };
     }
 
+    /**
+     * Day/night swing on top of the season's temperature, in biome-temperature units: warmest in
+     * mid-afternoon, coldest before dawn. About +-0.1 (a few degrees either way).
+     */
+    public static float diurnal() {
+        double t = Math.floorMod(dayTime, 24000L); // 6000 = noon, 18000 = midnight
+        return (float) (0.1 * Math.cos((t - 8000) / 24000.0 * 2 * Math.PI));
+    }
+
     public static float windStrength() {
         return (float) Math.sqrt(windX * windX + windZ * windZ);
     }

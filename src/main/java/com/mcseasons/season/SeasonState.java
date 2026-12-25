@@ -53,6 +53,11 @@ public class SeasonState extends SavedData {
     public void markPlacedWood(net.minecraft.core.BlockPos p) {
         if (placedWood.size() < MAX_PLACED_WOOD && placedWood.add(p.asLong())) setDirty();
     }
+    /**
+     * Water held in snow that has packed down, per column (x, 0, z), in layers of fresh snow:
+     * settling squeezes the air out, not the water, so it melts out with the pack.
+     */
+    public final Long2FloatOpenHashMap packed = new Long2FloatOpenHashMap();
     /** Avalanche debris buried in snow, per column (x, 0, z): comes out when the snow melts. */
     public final Long2ObjectOpenHashMap<List<BlockState>> rubble = new Long2ObjectOpenHashMap<>();
 
@@ -88,6 +93,15 @@ public class SeasonState extends SavedData {
         tag.putLongArray("treated", treated.toLongArray());
         tag.putLongArray("placedWood", placedWood.toLongArray());
         tag.putIntArray("rotVal", rv);
+        long[] pk = new long[packed.size()];
+        int[] pv = new int[packed.size()];
+        i = 0;
+        for (var e : packed.long2FloatEntrySet()) {
+            pk[i] = e.getLongKey();
+            pv[i++] = Float.floatToIntBits(e.getFloatValue());
+        }
+        tag.putLongArray("packedPos", pk);
+        tag.putIntArray("packedVal", pv);
         ListTag rl = new ListTag();
         for (var e : rubble.long2ObjectEntrySet()) {
             CompoundTag c = new CompoundTag();
@@ -121,6 +135,9 @@ public class SeasonState extends SavedData {
         for (int i = 0; i < Math.min(rk.length, rv.length); i++) s.rot.put(rk[i], Float.intBitsToFloat(rv[i]));
         for (long l : tag.getLongArray("treated")) s.treated.add(l);
         for (long l : tag.getLongArray("placedWood")) s.placedWood.add(l);
+        long[] pk = tag.getLongArray("packedPos");
+        int[] pv = tag.getIntArray("packedVal");
+        for (int i = 0; i < Math.min(pk.length, pv.length); i++) s.packed.put(pk[i], Float.intBitsToFloat(pv[i]));
         var blocks = BuiltInRegistries.BLOCK.asLookup();
         for (Tag t : tag.getList("rubble", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;

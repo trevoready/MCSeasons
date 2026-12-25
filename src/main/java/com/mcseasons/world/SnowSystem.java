@@ -44,7 +44,11 @@ public final class SnowSystem {
             SnowColumn.addLayers(level, x, z, n);
             return;
         }
-        if (c.depth() == 0) Rubble.emerge(level, x, z); // avalanche debris left behind as the snow melted
+        if (c.depth() == 0) {
+            Rubble.emerge(level, x, z); // avalanche debris left behind as the snow melted
+            SeasonState st = SeasonState.get(level.getServer());
+            if (st.packed.remove(BlockPos.asLong(x, 0, z)) != st.packed.defaultReturnValue()) st.setDirty(); // dug or blown away
+        }
         if (r.nextInt(3) == 0) Icicles.columnTick(level, c, r, frozen); // icicles under this ledge grow or melt
         if (c.depth() > 0) {
             if (heat > 0f && r.nextFloat() < heat * 1.2f) {
@@ -53,20 +57,27 @@ public final class SnowSystem {
                 c.removeLayers(level, Math.max(1, Math.round(heat * 4f)));
                 return;
             }
-            if (!frozen) {
-                boolean sun = SunUtil.isSunlit(level, at);
-                float chance = sun ? 0.6f : (level.isDay() ? 0.04f : 0.012f);
-                if (level.isRaining()) chance += 0.15f;
-                chance *= altitudeMelt; // slower just under the snowline
-                if (r.nextFloat() < chance) melt(level, c, sun && r.nextInt(3) == 0 ? 2 : 1, r);
-                return;
+            // Degree-day melt: the further above freezing, the faster. Sunshine adds its own heat,
+            // enough to soften snow on a bright day just below freezing; rain on snow speeds it up.
+            float excess = com.mcseasons.season.Climate.now(biome, at) - com.mcseasons.season.Climate.FREEZE;
+            boolean sun = excess > -0.08f && SunUtil.isSunlit(level, at);
+            float energy = Math.max(0f, excess) / 0.3f * (level.isRaining() ? 1.5f : 1f) + (sun ? 0.8f : 0f);
+            if (energy > 0f && altitudeMelt > 0f) {
+                float chance = Math.min(0.95f, 0.25f * energy * altitudeMelt); // slower just under the snowline
+                if (r.nextFloat() < chance) melt(level, c, chance > 0.6f && r.nextInt(2) == 0 ? 2 : 1, r);
+                if (excess > 0f) return;
             }
             if (cfg.snowSettling && c.depth() > 8) {
                 // Deep snow packs down under its own weight: the deeper, the faster it settles,
                 // so the pack levels off at a couple of blocks instead of growing without end.
+                // The air goes, the water stays: it comes out when the pack melts.
                 float k = (c.depth() - 8) / 20f;
                 if (r.nextFloat() < k * k) {
-                    c.removeLayers(level, 1);
+                    if (c.removeLayers(level, 1) > 0) {
+                        SeasonState st = SeasonState.get(level.getServer());
+                        st.packed.addTo(BlockPos.asLong(x, 0, z), 1f);
+                        st.setDirty();
+                    }
                     return;
                 }
             }
@@ -104,7 +115,18 @@ public final class SnowSystem {
             return;
         }
         int removed = c.removeLayers(level, layers);
-        Runoff.add(level, c.x(), c.z(), removed); // the meltwater runs off downhill
+        // Packed snow holds more water per layer: its share of the squeezed-out layers melts too.
+        long col = BlockPos.asLong(c.x(), 0, c.z());
+        float extra = st.packed.get(col);
+        int bonus = 0;
+        if (extra > 0f && removed > 0) {
+            float share = removed >= c.depth() ? extra : extra * removed / c.depth();
+            bonus = (int) share + (r.nextFloat() < share - (int) share ? 1 : 0);
+            if (removed >= c.depth() || extra - share < 0.5f) st.packed.remove(col);
+            else st.packed.put(col, extra - share);
+            st.setDirty();
+        }
+        Runoff.add(level, c.x(), c.z(), removed + bonus); // the meltwater runs off downhill
         if (removed >= c.depth()) {
             Rubble.emerge(level, c.x(), c.z());
             // Ground is bare again: buried grass can grow back.

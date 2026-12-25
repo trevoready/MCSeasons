@@ -3,6 +3,7 @@
   "package": "com.mcseasons.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "BiomeInvoker",
     "BiomeMixin",
     "BlockFallOnMixin",
     "BlockItemMixin",
