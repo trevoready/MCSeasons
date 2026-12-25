@@ -65,8 +65,15 @@ public final class Runoff {
     private static final int MAX_STEPS = 160;
     private static final int MAX_FLAT_STEPS = 48;
     private static final int QUEUE_LIMIT = 8192;
-    /** Flow (units, decaying) through a spot before a stream appears there. */
-    private static final float STREAM_FLOW = 6f;
+    /**
+     * Flow (units, decaying) through a spot before a stream appears there. Tuned for the real
+     * 10:1 snow-to-water ratio: a few hundred melting columns draining through one gully.
+     */
+    private static final float STREAM_FLOW = 1.2f;
+    /** Smallest parcel of meltwater sent downhill (units). */
+    private static final float MIN_PARCEL = 0.5f;
+    /** Meltwater collecting per 2x2 patch until there's a parcel's worth. */
+    private static final Long2FloatOpenHashMap MELT = new Long2FloatOpenHashMap();
     private static final int POND_FILL_LIMIT = 4096;
 
     private static final ArrayDeque<Parcel> QUEUE = new ArrayDeque<>();
@@ -87,6 +94,7 @@ public final class Runoff {
 
     public static void clear() {
         QUEUE.clear();
+        MELT.clear();
         FLOW.clear();
         POOL.clear();
         SURFACE.clear();
@@ -103,9 +111,14 @@ public final class Runoff {
             WeatherController.addMeltwater(level.getServer(), layers);
             return;
         }
-        float vol = layers * cfg.meltwaterPerLayer;
+        // A melted layer is only a tenth of a unit of water: collect it per 2x2 patch and send
+        // it downhill once there's a parcel's worth, rather than tracing thousands of sips.
+        long key = BlockPos.asLong(x >> 1, 0, z >> 1);
+        float vol = MELT.addTo(key, layers * cfg.meltwaterPerLayer) + layers * cfg.meltwaterPerLayer;
+        if (vol < MIN_PARCEL) return;
+        MELT.remove(key);
         if (QUEUE.size() >= QUEUE_LIMIT) {
-            WeatherController.addMeltwater(level.getServer(), layers); // soaks in instead
+            WeatherController.addMeltwater(level.getServer(), (int) (vol / Math.max(0.01f, cfg.meltwaterPerLayer))); // soaks in instead
             return;
         }
         QUEUE.add(new Parcel(x, z, vol));
@@ -205,11 +218,11 @@ public final class Runoff {
         if (!SeasonsConfig.get().floodScour) return;
         float power = FLOW.get(BlockPos.asLong(x, 0, z)) * (downhill ? 1f : 0.35f);
         RandomSource r = level.random;
-        if (p.leaves > 0 && power < 1.5f && r.nextFloat() < 0.15f) {
+        if (p.leaves > 0 && power < STREAM_FLOW * 0.25f && r.nextFloat() < 0.15f) {
             if (LeafSystem.scatterInto(level, new BlockPos(x, LeafSystem.groundY(level, x, z), z), p.color)) p.leaves--;
             return;
         }
-        if (power < 2f || r.nextFloat() >= Math.min(0.6f, power / (STREAM_FLOW * 3))) return;
+        if (power < STREAM_FLOW / 3f || r.nextFloat() >= Math.min(0.6f, power / (STREAM_FLOW * 3))) return;
         // A leaf pile here (it may be what the surface rests on, or a thin one the water runs over).
         for (int y = h; y >= h - 1; y--) {
             BlockPos at = new BlockPos(x, y, z);

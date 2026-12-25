@@ -72,6 +72,8 @@ public final class WaterSim {
     private static final int MAX_STACK = 48;
     /** A film this thin clings to the ground: it doesn't run on flat ground, it evaporates or soaks in. */
     private static final float RETAINED = 1f;
+    /** Size of one parcel of rain runoff (units). */
+    private static final float RAIN_PARCEL = 0.5f;
     private static double rained, evaporated, soaked, toSea;
 
     public static boolean enabled() {
@@ -236,11 +238,13 @@ public final class WaterSim {
             if (film.v <= 0.05f) removeCell(filmKey);
             else activate(filmKey);
         }
-        if (rain > 0 && r.nextFloat() < 0.2f) {
+        if (rain > 0) {
             // Rain on land runs off downhill; the rest soaks in. Saturated ground sheds more.
+            // Each visit only sees a sip of rain, so it is sent on as one fixed-size parcel with
+            // matching odds: the volume comes out right on average, at any sweep rate.
             float wet = Mth.clamp((SeasonClock.waterBalance + 1f) / 2f, 0f, 1f);
-            float runoff = rain * 5f * runoffCoefficient(s) * (0.4f + 0.6f * wet);
-            if (runoff > 0.05f) Runoff.addRain(level, x, z, runoff);
+            float runoff = rain * runoffCoefficient(s) * (0.4f + 0.6f * wet);
+            if (r.nextFloat() < runoff / RAIN_PARCEL) Runoff.addRain(level, x, z, RAIN_PARCEL);
         }
     }
 
