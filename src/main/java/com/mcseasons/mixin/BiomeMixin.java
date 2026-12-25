@@ -12,10 +12,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Biome.class)
 public abstract class BiomeMixin {
-    /** Seasons shift every biome's temperature: winter brings snow to plains and forests. */
+    /**
+     * Seasons shift every biome's temperature: winter brings snow to plains and forests. In late
+     * autumn the mountains get cold first: above the descending snowline it snows (and stays).
+     */
     @Inject(method = "getTemperature(Lnet/minecraft/core/BlockPos;)F", at = @At("RETURN"), cancellable = true)
     private void mcseasons$seasonalTemperature(BlockPos pos, CallbackInfoReturnable<Float> cir) {
-        cir.setReturnValue(cir.getReturnValueF() + SeasonClock.temperatureOffset());
+        cir.setReturnValue(cir.getReturnValueF() + SeasonClock.temperatureOffset() + SeasonClock.snowlineChill(pos.getY()));
     }
 
     /** Vanilla freezes water anywhere; our IceSystem freezes from the shore in as thin ice. */

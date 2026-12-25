@@ -76,6 +76,9 @@ public final class SeasonsCommand {
         float windDeg = (float) Math.toDegrees(st.windAngle) % 360f;
         say(c, String.format(Locale.ROOT, "§6%s§r, day %.1f of %d  (temp offset %+.2f)",
                 SeasonClock.season().displayName, day + 1, SeasonClock.daysPerSeason, SeasonClock.temperatureOffset()));
+        double autumnLine = SeasonClock.autumnSnowLine(), springLine = SeasonClock.meltLine();
+        if (autumnLine != Double.MAX_VALUE) say(c, String.format(Locale.ROOT, "Snowline coming down: snow above y=%.0f", autumnLine));
+        if (springLine != Double.MAX_VALUE) say(c, String.format(Locale.ROOT, "Thaw climbing: snow melts below y=%.0f", springLine));
         say(c, String.format(Locale.ROOT, "Water balance %+.2f (rivers %+d), %.1f days since rain",
                 st.waterBalance, WeatherController.riverTarget(), st.daysSinceRain));
         say(c, String.format(Locale.ROOT, "Wind %.2f toward %.0f°, storm %.2f%s, avalanches %d",

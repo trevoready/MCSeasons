@@ -7,6 +7,7 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 
 **Autumn**
 - Leaves change colour from the top down, as in real life. The treeline (around y 170) turns first, and the colour line rolls down to the valley floors over the first 70% of autumn, so hilltops blaze while the valleys are still green. Colour is a client tint, so no textures are needed. Each tree turns a few days apart from its neighbours, passing through yellow-green first.
+- **The first snow dusts the peaks.** About a third of the way into autumn, a snowline starts coming down from the high peaks. Above it the air is cold enough to snow, so mountain tops turn white while the valleys are still in full colour. The line reaches the valley floors early in winter. `/seasons info` shows where it is.
 - Every species behaves differently: birch and acacia go gold, oak orange, dark oak deep red, vines crimson. Spruce and azalea stay green, jungle and mangrove shed only a trickle all year, and cherry trees drop pink petals in early spring.
 - Trees shed once their leaves have turned, so the high trees go bare first, and the last ones let go late in autumn.
 - The wind is gusty: gust fronts roll across the land downwind, so trees shed in waves and leaf piles lift in bursts. Wind is weaker near the ground.

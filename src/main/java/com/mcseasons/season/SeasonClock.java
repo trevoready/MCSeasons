@@ -94,6 +94,28 @@ public final class SeasonClock {
         return 56 + smoothstep(0, 0.75, seasonProgress()) * 214;
     }
 
+    /** Year progress when the autumn snowline leaves the peaks (35% into autumn) and reaches the valleys (20% into winter). */
+    private static final double SNOWLINE_START = 0.5 + 0.35 * 0.25, SNOWLINE_END = 0.75 + 0.2 * 0.25;
+
+    /**
+     * Autumn snowline: above this height it's cold enough to snow, whatever the biome. The first
+     * snow dusts the peaks a third of the way into autumn, and the white creeps down the mountains
+     * week by week until it reaches the valleys early in winter, when winter's own cold takes over.
+     * No line (MAX_VALUE) outside that stretch.
+     */
+    public static double autumnSnowLine() {
+        double yp = yearProgress();
+        if (yp < SNOWLINE_START || yp >= SNOWLINE_END) return Double.MAX_VALUE;
+        return 250 - smoothstep(SNOWLINE_START, SNOWLINE_END, yp) * 194;
+    }
+
+    /** Extra cold at height y from the autumn snowline: enough to turn rain to snow just above it. */
+    public static float snowlineChill(int y) {
+        double line = autumnSnowLine();
+        if (line == Double.MAX_VALUE) return 0f;
+        return (float) (-0.9 * Math.max(0, Math.min(1, (y - line + 6) / 12.0)));
+    }
+
     /** How fast snow at height y melts relative to the valleys: slows in the band just under the snowline, 0 above it. */
     public static float meltFactor(int y) {
         double line = meltLine();
