@@ -34,8 +34,8 @@ public final class SnowSystem {
         // In spring the thaw climbs the mountain: above the snowline it's still winter.
         float altitudeMelt = SeasonClock.meltFactor(at.getY());
         boolean frozen = cold || altitudeMelt <= 0;
-        boolean torchy = level.getBrightness(LightLayer.BLOCK, at) >= cfg.torchMeltLight
-                || level.getBrightness(LightLayer.BLOCK, new BlockPos(x, c.surfaceBlockY(), z)) >= cfg.torchMeltLight;
+        float heat = Heat.at(level, c);
+        boolean torchy = heat >= 0.25f; // close enough to a fire or torch that snow won't settle
         float wind = SeasonClock.windStrength();
 
         if (c.depth() > 0 && SnowColumn.passable(level.getBlockState(c.support()))) {
@@ -47,8 +47,10 @@ public final class SnowSystem {
         if (c.depth() == 0) Rubble.emerge(level, x, z); // avalanche debris left behind as the snow melted
         if (r.nextInt(3) == 0) Icicles.columnTick(level, c, r, frozen); // icicles under this ledge grow or melt
         if (c.depth() > 0) {
-            if (torchy && r.nextFloat() < 0.5f) {
-                melt(level, c, 1, r);
+            if (heat > 0f && r.nextFloat() < heat * 1.2f) {
+                // The closer to the heat, the faster it goes. Snow melted right by a fire steams
+                // off and soaks in rather than running off, so it doesn't flood out the torch.
+                c.removeLayers(level, Math.max(1, Math.round(heat * 4f)));
                 return;
             }
             if (!frozen) {
@@ -58,6 +60,15 @@ public final class SnowSystem {
                 chance *= altitudeMelt; // slower just under the snowline
                 if (r.nextFloat() < chance) melt(level, c, sun && r.nextInt(3) == 0 ? 2 : 1, r);
                 return;
+            }
+            if (cfg.snowSettling && c.depth() > 8) {
+                // Deep snow packs down under its own weight: the deeper, the faster it settles,
+                // so the pack levels off at a couple of blocks instead of growing without end.
+                float k = (c.depth() - 8) / 20f;
+                if (r.nextFloat() < k * k) {
+                    c.removeLayers(level, 1);
+                    return;
+                }
             }
             if (cfg.windDrifts && SnowDrift.scour(level, c, r)) return;
             if (r.nextInt(3) == 0) trySlide(level, c, r, 0);
@@ -130,11 +141,22 @@ public final class SnowSystem {
         SnowColumn bestN = null;
         int bestAmt = 0;
         int start = r.nextInt(4);
+        SnowColumn[] around = new SnowColumn[4];
+        int openSides = 0;
         for (int i = 0; i < 4; i++) {
-            Direction d = Direction.from2DDataValue((start + i) & 3);
+            Direction d = Direction.from2DDataValue(i);
             int nx = c.x() + d.getStepX(), nz = c.z() + d.getStepZ();
             if (!level.hasChunk(nx >> 4, nz >> 4)) continue;
-            SnowColumn n = SnowColumn.of(level, nx, nz);
+            around[i] = SnowColumn.of(level, nx, nz);
+            if (c.baseY() - around[i].baseY() > 0) openSides++;
+        }
+        // A ledge or roof edge holds a cornice, but a post, a wall top or a ridge end with
+        // drops on several sides can only keep a thin cap: the rest falls off.
+        int hold = openSides >= 3 ? Math.min(2, cfg.corniceLayers) : openSides == 2 ? Math.min(4, cfg.corniceLayers) : cfg.corniceLayers;
+        for (int i = 0; i < 4; i++) {
+            Direction d = Direction.from2DDataValue((start + i) & 3);
+            SnowColumn n = around[(start + i) & 3];
+            if (n == null) continue;
             int diff = c.surface() - n.surface();
             int drop = c.baseY() - n.baseY();
             // Snow only ever moves downhill: the neighbour's surface must be lower.
@@ -144,8 +166,8 @@ public final class SnowSystem {
                 amt = diff / 2;
             } else if (steep) {
                 amt = c.depth();
-            } else if (c.depth() > cfg.corniceLayers) {
-                amt = c.depth() - cfg.corniceLayers;
+            } else if (c.depth() > hold) {
+                amt = c.depth() - hold;
             }
             // Never move more than half the difference, or the piles would just swap heights.
             amt = Math.min(amt, Math.max(1, diff / 2));

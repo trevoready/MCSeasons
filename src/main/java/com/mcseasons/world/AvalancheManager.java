@@ -3,6 +3,11 @@ package com.mcseasons.world;
 import com.mcseasons.SeasonTags;
 import com.mcseasons.config.SeasonsConfig;
 import com.mcseasons.config.SeasonsConfig.DestructionMode;
+import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -12,8 +17,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
@@ -21,56 +28,166 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * An avalanche is a moving front of snow with a speed. It speeds up down steep slopes, picks
- * up snow as it goes and runs out across flat ground until friction stops it. Trees brake it
- * (snow piles up behind them) and a forest stops it; it can't go through a trunk. It smashes
- * plants and weak blocks in its way, but hard blocks turn it aside, so stone walls, wedges and
- * snow-shed roofs over paths protect what is behind or under them. A big, fast one (force =
- * snow carried x speed over {@code avalancheTreeForce}) snaps the trees in its way instead and
- * sweeps them along with the wreckage of anything it flattened. Where it stops, it dumps
- * everything it carried; the debris stays buried in the snow until it melts (see {@link Rubble}).
+ * Slab avalanches. When a loaded slope lets go, the fracture runs across the snowpack: every
+ * deep column on the steep ground around the break releases its slab at once, down to a thin
+ * bed layer. The slab then moves as a whole front of cells, each with its own mass and velocity.
+ * Gravity down the slope speeds it up; friction and drag slow it; the flow spreads sideways like
+ * a thick fluid and channels into gullies, where cells merge. It scours the old snow it runs
+ * over and gets heavier.
+ * <p>
+ * Everything in its path costs energy (mass x speed squared) to destroy: plants almost
+ * nothing, glass and leaves a little, wooden buildings more, trees {@code avalancheTreeForce},
+ * stone walls a lot (and only with FULL_COLLAPSE). A cell that can't pay is stopped or turned
+ * aside, so a big fast avalanche flattens a forest and a village, while a small one piles up
+ * behind the first trees. Where each cell runs out of energy it dumps its snow and the wreckage
+ * it carries; the debris stays buried until the snow melts (see {@link Rubble}).
  */
 public final class AvalancheManager {
     private AvalancheManager() {}
 
+    /** Gravity along the slope, per step, per block of drop per block. */
+    private static final float G = 0.35f;
+    /** Sliding friction (per step) and air/snow drag (times speed squared). */
+    private static final float MU = 0.06f, DRAG = 0.025f;
+    private static final float MAX_SPEED = 4f, STOP_SPEED = 0.12f;
+    private static final int MAX_STEPS = 400;
+    /** Blast resistance from which blocks only break with FULL_COLLAPSE (stone, bricks, deepslate, iron). */
+    private static final float HARD_RESISTANCE = 6f;
+
+    private static final class Cell {
+        float x, z, vx, vz, mass;
+        int bx, bz, y, still;
+        List<BlockState> debris;
+
+        Cell(int bx, int bz, int y, float mass, float vx, float vz) {
+            this.bx = bx;
+            this.bz = bz;
+            this.x = bx + 0.5f;
+            this.z = bz + 0.5f;
+            this.y = y;
+            this.mass = mass;
+            this.vx = vx;
+            this.vz = vz;
+        }
+
+        float speed2() { return vx * vx + vz * vz; }
+        float energy() { return mass * speed2(); }
+
+        /** Pays {@code cost} out of the kinetic energy; returns false (and stops) if it can't. */
+        boolean pay(float cost) {
+            float e = energy();
+            if (e < cost) return false;
+            float k = (float) Math.sqrt((e - cost) / e);
+            vx *= k;
+            vz *= k;
+            return true;
+        }
+
+        void carry(BlockState s) {
+            if (debris == null) debris = new ArrayList<>();
+            if (debris.size() < Rubble.MAX_CARRIED) debris.add(s);
+        }
+
+        Direction dir() {
+            if (Math.abs(vx) > Math.abs(vz)) return vx > 0 ? Direction.EAST : Direction.WEST;
+            return vz > 0 ? Direction.SOUTH : Direction.NORTH;
+        }
+    }
+
     private static final class Avalanche {
         final ServerLevel level;
-        int x, z, mass, steps;
-        /** Snow-level height it is flowing at (ground or roof under the snow). */
-        int y;
-        /** Snow surface (layers) where it arrived, before it scooped snow up: what it flows on. */
-        int surf;
-        float speed = 1f;
-        Direction dir;
-        /** Snapped trees and smashed blocks it is carrying. */
-        final List<BlockState> debris = new ArrayList<>();
+        final List<Cell> cells = new ArrayList<>();
+        /** Snow surface (layers) of the bed, cached for one step. */
+        final Long2IntOpenHashMap surf = new Long2IntOpenHashMap();
+        /** Flow thickness (layers) per column at the start of the step. */
+        final Long2FloatOpenHashMap flow = new Long2FloatOpenHashMap();
+        int steps;
 
-        Avalanche(ServerLevel level, int x, int z, int mass, Direction dir) {
+        Avalanche(ServerLevel level) {
             this.level = level;
-            this.x = x;
-            this.z = z;
-            this.mass = mass;
-            this.dir = dir;
-            SnowColumn c = SnowColumn.of(level, x, z);
-            this.y = c.baseY();
-            this.surf = c.surface();
+            surf.defaultReturnValue(Integer.MIN_VALUE);
         }
     }
 
     private static final List<Avalanche> ACTIVE = new ArrayList<>();
-    private static final int MAX_STEPS = 80;
 
     public static void clear() { ACTIVE.clear(); }
 
     public static int activeCount() { return ACTIVE.size(); }
 
-    /** Starts an avalanche carrying {@code mass} layers (taken from wherever it broke loose). Returns false if it can't start. */
+    /** Slab columns that broke loose in the last avalanche started (for the command's report). */
+    public static int lastReleased;
+
+    /**
+     * Snow broke loose just uphill of (x, z) moving {@code dir}, {@code mass} layers of it
+     * (already taken from the world). The fracture spreads through the slab around the break and
+     * the whole loaded slope comes down. Returns false if it can't start.
+     */
     public static boolean start(ServerLevel level, int x, int z, int mass, Direction dir) {
-        if (!SeasonsConfig.get().avalanches || ACTIVE.size() >= SeasonsConfig.get().maxActiveAvalanches) return false;
-        ACTIVE.add(new Avalanche(level, x, z, mass, dir));
-        level.playSound(null, new BlockPos(x, SnowColumn.of(level, x, z).baseY(), z),
-                SoundEvents.SNOW_BREAK, SoundSource.BLOCKS, 6f, 0.3f);
+        SeasonsConfig cfg = SeasonsConfig.get();
+        if (!cfg.avalanches || ACTIVE.size() >= cfg.maxActiveAvalanches) return false;
+        Avalanche a = new Avalanche(level);
+        a.cells.add(new Cell(x, z, SnowColumn.of(level, x, z).baseY(), mass, dir.getStepX() * 0.8f, dir.getStepZ() * 0.8f));
+        int released = release(a, x - dir.getStepX(), z - dir.getStepZ());
+        lastReleased = released;
+        ACTIVE.add(a);
+        BlockPos at = new BlockPos(x, a.cells.get(0).y, z);
+        level.playSound(null, at, SoundEvents.SNOW_BREAK, SoundSource.BLOCKS, 8f, 0.3f);
+        if (released > 8) level.playSound(null, at, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 3f, 0.4f); // the crack of the fracture
         return true;
+    }
+
+    /** Fracture propagation: releases the slab of every loaded, steep column connected to the break. */
+    private static int release(Avalanche a, int sx, int sz) {
+        SeasonsConfig cfg = SeasonsConfig.get();
+        ServerLevel level = a.level;
+        int r = cfg.avalancheReleaseRadius, max = cfg.avalancheMaxCells;
+        LongArrayFIFOQueue q = new LongArrayFIFOQueue();
+        LongOpenHashSet seen = new LongOpenHashSet();
+        q.enqueue(BlockPos.asLong(sx, 0, sz));
+        seen.add(BlockPos.asLong(sx, 0, sz));
+        int released = 0;
+        while (!q.isEmpty() && a.cells.size() < max) {
+            long k = q.dequeueLong();
+            int x = BlockPos.getX(k), z = BlockPos.getZ(k);
+            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            SnowColumn c = SnowColumn.of(level, x, z);
+            if (c.depth() < cfg.avalancheSlabLayers) continue; // thin snow: the crack stops here
+            if (!level.getBlockState(c.support()).is(SeasonTags.AVALANCHE_TERRAIN)) continue;
+            int[] fall = fallLine(level, c);
+            if (fall == null) continue; // flat ground holds its snow
+            int took = c.removeLayers(level, c.depth() - 1); // the bed layer stays: the slab slides on it
+            if (took <= 0) continue;
+            a.cells.add(new Cell(x, z, c.baseY(), took, fall[0] * 0.3f, fall[1] * 0.3f));
+            released++;
+            if (released % 6 == 0) {
+                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SNOW_BLOCK.defaultBlockState()),
+                        x + 0.5, c.baseY() + 0.5, z + 0.5, 6, 0.5, 0.2, 0.5, 0.05);
+            }
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                int nx = x + d.getStepX(), nz = z + d.getStepZ();
+                if (Math.abs(nx - sx) > r || Math.abs(nz - sz) > r) continue;
+                long nk = BlockPos.asLong(nx, 0, nz);
+                if (seen.add(nk)) q.enqueue(nk);
+            }
+        }
+        return released;
+    }
+
+    /** Direction (dx, dz) down a slope of at least ~26 degrees from this column, or null if it isn't that steep. */
+    private static int[] fallLine(ServerLevel level, SnowColumn c) {
+        int best = 7, bx = 0, bz = 0;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            int nx = c.x() + d.getStepX() * 2, nz = c.z() + d.getStepZ() * 2;
+            if (!level.hasChunk(nx >> 4, nz >> 4)) continue;
+            int drop = c.surface() - SnowColumn.of(level, nx, nz).surface();
+            if (drop > best) {
+                best = drop;
+                bx = d.getStepX();
+                bz = d.getStepZ();
+            }
+        }
+        return bx == 0 && bz == 0 ? null : new int[]{bx, bz};
     }
 
     public static void tick(long gameTime) {
@@ -79,88 +196,348 @@ public final class AvalancheManager {
         while (it.hasNext()) {
             Avalanche a = it.next();
             if (!step(a)) {
-                deposit(a);
+                for (Cell c : a.cells) deposit(a, c);
                 it.remove();
             }
         }
     }
 
-    /** Returns false when the avalanche comes to rest. */
+    private static int surf(Avalanche a, int x, int z, int nearY) {
+        long k = BlockPos.asLong(x, 0, z);
+        int s = a.surf.get(k);
+        if (s == Integer.MIN_VALUE) {
+            if (!a.level.hasChunk(x >> 4, z >> 4)) {
+                s = (nearY + 8) * 8;
+            } else {
+                SnowColumn n = columnBelow(a.level, x, z, nearY + 4);
+                // Buildings and trees aren't part of the slope: the flow doesn't steer round them, it hits them.
+                if (n.baseY() > nearY + 1 && !a.level.getBlockState(n.support()).is(SeasonTags.AVALANCHE_TERRAIN)) {
+                    s = groundBelow(a.level, x, z, n.support().getY()) * 8;
+                } else {
+                    s = n.surface();
+                }
+            }
+            a.surf.put(k, s);
+        }
+        return s;
+    }
+
+    /** One step for the whole front. Returns false when every cell has come to rest. */
     private static boolean step(Avalanche a) {
         ServerLevel level = a.level;
-        if (++a.steps > MAX_STEPS || !level.hasChunk(a.x >> 4, a.z >> 4)) return false;
-        SnowColumn cur = columnBelow(level, a.x, a.z, a.y + 2);
-        int probeY = cur.baseY() + 3; // the snow flows at its own level: anything built higher is in the way
+        if (++a.steps > MAX_STEPS || a.cells.isEmpty()) return false;
+        a.surf.clear();
+        a.flow.clear();
+        for (Cell c : a.cells) a.flow.addTo(BlockPos.asLong(c.bx, 0, c.bz), c.mass);
 
-        Direction[] options = {a.dir, a.dir.getClockWise(), a.dir.getCounterClockWise()};
-        Direction bestDir = null;
-        SnowColumn best = null;
-        int bestScore = Integer.MIN_VALUE;
-        for (Direction d : options) {
-            int nx = a.x + d.getStepX(), nz = a.z + d.getStepZ();
-            if (!level.hasChunk(nx >> 4, nz >> 4)) continue;
-            SnowColumn n = columnBelow(level, nx, nz, probeY);
-            if (n.surface() >= a.surf - 1 && d == a.dir) {
-                // Something stands in the way at snow level: a wall, a house, a tree.
-                if (smashThrough(level, a, nx, nz, cur.baseY())) n = columnBelow(level, nx, nz, probeY);
+        Iterator<Cell> it = a.cells.iterator();
+        while (it.hasNext()) {
+            Cell c = it.next();
+            if (c.mass < 0.5f || !level.hasChunk(c.bx >> 4, c.bz >> 4)) {
+                deposit(a, c);
+                it.remove();
+                continue;
             }
-            int drop = a.surf - n.surface();
-            boolean downhill = drop > 1;
-            boolean runout = drop >= 0 && a.speed > 0.35f; // a fast avalanche runs on across flat ground
-            if (!downhill && !runout) continue;
-            if (trunkAt(level, n)) continue; // can't go through a tree; may squeeze past it
-            int score = drop * 4 + (d == a.dir ? 3 : 0);
-            if (score > bestScore) {
-                bestScore = score;
-                best = n;
-                bestDir = d;
+            // Slope of the flow surface (bed + flowing snow): it runs downhill and spreads out from where it's thick.
+            float gx = (height(a, c.bx - 1, c.bz, c.y) - height(a, c.bx + 1, c.bz, c.y)) / 16f;
+            float gz = (height(a, c.bx, c.bz - 1, c.y) - height(a, c.bx, c.bz + 1, c.y)) / 16f;
+            gx = Math.max(-2f, Math.min(2f, gx));
+            gz = Math.max(-2f, Math.min(2f, gz));
+            c.vx += G * gx;
+            c.vz += G * gz;
+            float v = (float) Math.sqrt(c.speed2());
+            if (v > 0f) {
+                float nv = Math.min(MAX_SPEED, Math.max(0f, v - MU - DRAG * v * v));
+                c.vx *= nv / v;
+                c.vz *= nv / v;
+                v = nv;
+            }
+            if (v < STOP_SPEED) {
+                if (++c.still >= 3) {
+                    deposit(a, c);
+                    it.remove();
+                }
+                continue;
+            }
+            c.still = 0;
+            int sub = (int) Math.ceil(v);
+            for (int i = 0; i < sub; i++) {
+                float nx = c.x + c.vx / sub, nz = c.z + c.vz / sub;
+                int tbx = (int) Math.floor(nx), tbz = (int) Math.floor(nz);
+                if (tbx != c.bx && tbz != c.bz) { // diagonal: go through one side first
+                    if (Math.abs(c.vx) > Math.abs(c.vz)) tbz = c.bz; else tbx = c.bx;
+                    nx = Math.max(tbx, Math.min(tbx + 0.999f, nx));
+                    nz = Math.max(tbz, Math.min(tbz + 0.999f, nz));
+                }
+                if ((tbx != c.bx || tbz != c.bz) && !enter(a, c, tbx, tbz)) {
+                    // Stopped by something it couldn't break: it bounces off and piles up against it.
+                    if (tbx != c.bx) c.vx *= -0.2f; else c.vz *= -0.2f;
+                    float dump = Math.min(c.mass, Math.max(1f, c.mass * 0.25f));
+                    c.mass -= SnowSystem.spill(level, c.bx, c.bz, (int) dump, c.dir(), level.random);
+                    break;
+                }
+                c.x = nx;
+                c.z = nz;
             }
         }
-        if (best == null) return false; // nowhere lower to go, or boxed in by hard walls: it piles up here
+        merge(a);
+        hitEntities(a);
+        effects(a);
+        return !a.cells.isEmpty();
+    }
 
-        int drop = a.surf - best.surface();
-        // Gravity down the slope against friction and drag: about 3.4 on a 1-in-2 slope, so a
-        // big slide runs out 20-odd blocks across the flat at the bottom.
-        a.speed = Math.min(5f, a.speed * 0.95f + drop / 8f * 0.4f - 0.03f);
-        if (bestDir != a.dir) a.speed *= 0.8f; // deflected by a wall or ridge
+    private static float height(Avalanche a, int x, int z, int nearY) {
+        return surf(a, x, z, nearY) + a.flow.get(BlockPos.asLong(x, 0, z));
+    }
 
-        // Trees beside the path brake it, and snow piles up behind them; a big one snaps them.
-        int trees = treesBeside(level, best, bestDir);
-        if (trees > 0 && strongEnough(a)) {
-            for (Direction side : new Direction[]{bestDir.getClockWise(), bestDir.getCounterClockWise()}) {
-                for (int y = 0; y < 3; y++) {
-                    BlockPos tp = new BlockPos(best.x() + side.getStepX(), best.baseY() + y, best.z() + side.getStepZ());
-                    if (level.getBlockState(tp).is(BlockTags.LOGS)) {
-                        if (snapTree(level, a, tp)) trees--;
-                        break;
-                    }
+    /** Moves a cell into the next column, breaking through what it can pay for. Returns false if blocked. */
+    private static boolean enter(Avalanche a, Cell c, int x, int z) {
+        ServerLevel level = a.level;
+        if (!level.hasChunk(x >> 4, z >> 4)) return false;
+        SnowColumn n = columnBelow(level, x, z, c.y + 3);
+        if (n.baseY() - c.y >= 2 && !smashThrough(a, c, x, z)) return false;
+        if (!clearTrunks(a, c, x, z)) return false;
+        n = columnBelow(level, x, z, c.y + 3);
+        int rise = n.baseY() - c.y;
+        if (rise >= 2) return false; // a bank or a hard wall
+        if (rise == 1 && !c.pay(c.mass * 0.15f)) return false; // runs up a step
+
+        c.bx = x;
+        c.bz = z;
+        c.y = n.baseY();
+        // Scours the old snow it runs over: a fast flow digs deeper.
+        int scoop = Math.min(n.depth(), 1 + (int) Math.sqrt(c.speed2()));
+        if (scoop > 0) {
+            int got = n.removeLayers(level, scoop);
+            float k = c.mass / (c.mass + got); // the picked-up snow has to be brought up to speed
+            c.vx *= k;
+            c.vz *= k;
+            c.mass += got;
+            a.surf.remove(BlockPos.asLong(x, 0, z));
+        }
+        if (n.depth() - scoop <= 4) {
+            List<BlockState> found = new ArrayList<>();
+            Rubble.pickUp(level, x, z, found); // old debris scoured up again
+            for (BlockState s : found) c.carry(s);
+        }
+        // Plants, fences and the like at flow level go down with it.
+        for (int y = 0; y < 3; y++) {
+            BlockPos p = new BlockPos(x, c.y + y, z);
+            BlockState s = level.getBlockState(p);
+            if (s.isAir() || SnowColumn.isSnow(s) || !s.getFluidState().isEmpty()) continue;
+            if (s.is(BlockTags.LOGS)) continue;
+            float cost = cost(level, p, s);
+            if (cost >= 0 && c.pay(cost)) smash(level, c, p, s);
+        }
+        return true;
+    }
+
+    /** Breaks the blocks standing in the way at flow level. Returns true if the way is now clear. */
+    private static boolean smashThrough(Avalanche a, Cell c, int x, int z) {
+        ServerLevel level = a.level;
+        boolean cleared = true;
+        for (int y = 0; y <= 3; y++) { // walls and low roofs
+            BlockPos p = new BlockPos(x, c.y + y, z);
+            BlockState s = level.getBlockState(p);
+            if (SnowColumn.passable(s) || SnowColumn.isSnow(s) || !s.getFluidState().isEmpty()) continue;
+            if (s.is(BlockTags.LOGS)) continue; // trunks: see clearTrunks
+            if (s.is(SeasonTags.AVALANCHE_TERRAIN)) return false; // the mountain itself: turned aside
+            float cost = cost(level, p, s);
+            if (cost >= 0 && c.pay(cost)) smash(level, c, p, s);
+            else cleared = false;
+        }
+        return cleared;
+    }
+
+    /** A trunk in the way: a big enough cell snaps the tree and carries it off, otherwise it's stopped. */
+    private static boolean clearTrunks(Avalanche a, Cell c, int x, int z) {
+        ServerLevel level = a.level;
+        for (int y = 0; y < 3; y++) {
+            BlockPos p = new BlockPos(x, c.y + y, z);
+            if (!level.getBlockState(p).is(BlockTags.LOGS)) continue;
+            DestructionMode mode = SeasonsConfig.get().snowDestruction;
+            if (mode == DestructionMode.OFF) return false;
+            boolean tree = WoodRot.livingTree(level, p);
+            // Log walls of cabins break like other wooden blocks; a living tree takes the full force.
+            float cost = tree ? SeasonsConfig.get().avalancheTreeForce : 2f + 8f * level.getBlockState(p).getBlock().getExplosionResistance();
+            if (!c.pay(cost)) return false;
+            if (tree) snapTree(level, c, p);
+            else smash(level, c, p, level.getBlockState(p));
+        }
+        return true;
+    }
+
+    /**
+     * Energy (mass x speed squared) it takes to break a block, or -1 if it never breaks under
+     * the current destruction setting.
+     */
+    private static float cost(ServerLevel level, BlockPos p, BlockState s) {
+        if (s.getDestroySpeed(level, p) < 0) return -1;
+        if (s.canBeReplaced() || s.is(SeasonTags.SNOW_BURIES)) return 0.5f;
+        DestructionMode mode = SeasonsConfig.get().snowDestruction;
+        if (mode == DestructionMode.OFF) return -1;
+        float resistance = s.getBlock().getExplosionResistance();
+        if (resistance >= 100f) return -1; // obsidian and the like
+        boolean full = mode == DestructionMode.FULL_COLLAPSE;
+        if (level.getBlockEntity(p) != null && !full) return -1;
+        if (resistance >= HARD_RESISTANCE && !full) return -1; // stone walls and snow sheds hold
+        float cost = 2f + resistance * 8f;
+        return s.is(SeasonTags.SNOW_FRAGILE) ? cost * 0.5f : cost;
+    }
+
+    /**
+     * Knocks a block out. Plants and glass just go; building blocks are torn loose and carried
+     * along as debris, and whatever they were holding up is checked for collapse.
+     */
+    private static void smash(ServerLevel level, Cell c, BlockPos p, BlockState s) {
+        boolean flimsy = s.canBeReplaced() || s.is(SeasonTags.SNOW_BURIES) || s.getCollisionShape(level, p).isEmpty();
+        BlockState debris = flimsy || !SeasonsConfig.get().avalancheRubble || level.getBlockEntity(p) != null ? null : Rubble.debrisOf(s);
+        if (debris != null) {
+            level.levelEvent(2001, p, Block.getId(s));
+            level.setBlock(p, s.getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
+            c.carry(debris);
+        } else {
+            level.destroyBlock(p, level.getBlockEntity(p) != null); // containers spill what's in them
+        }
+        if (!flimsy) Collapse.queue(p);
+    }
+
+    /**
+     * Snaps a tree at snow level: the trunk and crown above go (logs carried off as debris, the
+     * leaves shredded), the stump stays.
+     */
+    private static void snapTree(ServerLevel level, Cell c, BlockPos start) {
+        int snapY = start.getY();
+        java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>();
+        LongOpenHashSet seen = new LongOpenHashSet();
+        List<BlockPos> logs = new ArrayList<>();
+        q.add(start);
+        seen.add(start.asLong());
+        while (!q.isEmpty() && logs.size() < 64) {
+            BlockPos p = q.poll();
+            logs.add(p);
+            for (int dx = -1; dx <= 1; dx++) for (int dy = 0; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                BlockPos n = p.offset(dx, dy, dz);
+                if (n.getY() >= snapY && seen.add(n.asLong()) && level.getBlockState(n).is(BlockTags.LOGS)) q.add(n);
+            }
+        }
+        boolean keep = SeasonsConfig.get().avalancheRubble;
+        for (int i = 0; i < logs.size(); i++) {
+            BlockPos p = logs.get(i);
+            BlockState s = level.getBlockState(p);
+            if (keep && i % 2 == 0) c.carry(s.getBlock().defaultBlockState());
+            level.setBlock(p, s.getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
+        }
+        for (BlockPos p : logs) {
+            for (BlockPos n : BlockPos.betweenClosed(p.offset(-2, -1, -2), p.offset(2, 2, 2))) {
+                BlockState ns = level.getBlockState(n);
+                if (ns.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock
+                        && !ns.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) {
+                    level.setBlock(n, ns.getFluidState().createLegacyBlock(), Block.UPDATE_CLIENTS);
                 }
             }
         }
-        if (trees > 0) {
-            for (int i = 0; i < trees; i++) a.speed *= 0.55f;
-            int dump = Math.min(a.mass, Math.max(1, a.mass * trees / 5));
-            a.mass -= SnowSystem.spill(level, cur.x(), cur.z(), dump, bestDir, level.random);
-        }
-        if (a.speed < 0.15f || a.mass <= 0) return false;
+        level.playSound(null, start, SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 3f, 0.5f);
+        level.playSound(null, start, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 2f, 0.6f);
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SPRUCE_LEAVES.defaultBlockState()),
+                start.getX() + 0.5, start.getY() + 2, start.getZ() + 0.5, 60, 1.5, 2, 1.5, 0.2);
+    }
 
-        a.x = best.x();
-        a.z = best.z();
-        a.dir = bestDir;
-        a.y = best.baseY();
-        a.surf = best.surface();
-        a.mass += best.removeLayers(level, 2); // entrains snow as it goes
-        if (best.depth() <= 4) Rubble.pickUp(level, best.x(), best.z(), a.debris); // old debris scoured up again
-        if (a.steps % 3 == 0 && a.mass > 2) { // leaves a trail behind
-            a.mass -= SnowColumn.addLayers(level, cur.x(), cur.z(), 1);
+    /** Cells that end up in the same column join: masses add, momentum is conserved. */
+    private static void merge(Avalanche a) {
+        Long2ObjectOpenHashMap<Cell> at = new Long2ObjectOpenHashMap<>();
+        Iterator<Cell> it = a.cells.iterator();
+        while (it.hasNext()) {
+            Cell c = it.next();
+            long k = BlockPos.asLong(c.bx, 0, c.bz);
+            Cell o = at.get(k);
+            if (o == null) {
+                at.put(k, c);
+                continue;
+            }
+            float m = o.mass + c.mass;
+            o.vx = (o.vx * o.mass + c.vx * c.mass) / m;
+            o.vz = (o.vz * o.mass + c.vz * c.mass) / m;
+            o.x = (o.x * o.mass + c.x * c.mass) / m;
+            o.z = (o.z * o.mass + c.z * c.mass) / m;
+            o.x = Math.max(o.bx, Math.min(o.bx + 0.999f, o.x));
+            o.z = Math.max(o.bz, Math.min(o.bz + 0.999f, o.z));
+            o.mass = m;
+            o.y = Math.max(o.y, c.y);
+            if (c.debris != null) for (BlockState s : c.debris) o.carry(s);
+            it.remove();
         }
-        impact(level, a, columnBelow(level, a.x, a.z, a.y + 2));
-        return true;
+    }
+
+    /** Whatever is caught in the flow is knocked down and swept along. */
+    private static void hitEntities(Avalanche a) {
+        if (a.cells.isEmpty()) return;
+        int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+        int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
+        Long2ObjectOpenHashMap<Cell> at = new Long2ObjectOpenHashMap<>();
+        for (Cell c : a.cells) {
+            minX = Math.min(minX, c.bx); maxX = Math.max(maxX, c.bx);
+            minZ = Math.min(minZ, c.bz); maxZ = Math.max(maxZ, c.bz);
+            minY = Math.min(minY, c.y); maxY = Math.max(maxY, c.y);
+            at.put(BlockPos.asLong(c.bx, 0, c.bz), c);
+        }
+        AABB box = new AABB(minX, minY, minZ, maxX + 1, maxY + 4, maxZ + 1);
+        for (LivingEntity e : a.level.getEntitiesOfClass(LivingEntity.class, box)) {
+            Cell c = at.get(BlockPos.asLong(e.getBlockX(), 0, e.getBlockZ()));
+            if (c == null || e.getY() > c.y + 3 || e.getY() < c.y - 1) continue;
+            float v = (float) Math.sqrt(c.speed2());
+            float force = c.mass * v;
+            e.hurt(a.level.damageSources().fallingBlock(null), Math.min(14f, 1f + force / 8f));
+            double push = Math.min(1.8, 0.2 + force * 0.03);
+            e.push(c.vx / Math.max(0.01f, v) * push, 0.3, c.vz / Math.max(0.01f, v) * push);
+            e.hurtMarked = true;
+        }
+    }
+
+    private static void effects(Avalanche a) {
+        ServerLevel level = a.level;
+        BlockParticleOption snow = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SNOW_BLOCK.defaultBlockState());
+        int i = 0;
+        long sx = 0, sy = 0, sz = 0;
+        for (Cell c : a.cells) {
+            sx += c.bx; sy += c.y; sz += c.bz;
+            if (((i++ + a.steps) & 1) != 0) continue;
+            float v = (float) Math.sqrt(c.speed2());
+            double h = Math.min(2.5, 0.3 + c.mass / 24.0); // the flow's thickness
+            level.sendParticles(snow, c.x, c.y + h * 0.5, c.z, Math.min(10, 2 + (int) (c.mass / 6)), 0.5, h * 0.4, 0.5, 0.15);
+            if (v > 2f) level.sendParticles(ParticleTypes.SNOWFLAKE, c.x, c.y + h + 0.5, c.z, 3, 0.8, 0.8, 0.8, 0.08); // powder cloud
+        }
+        if (a.steps % 5 == 0 && !a.cells.isEmpty()) {
+            int n = a.cells.size();
+            BlockPos mid = new BlockPos((int) (sx / n), (int) (sy / n), (int) (sz / n));
+            level.playSound(null, mid, SoundEvents.POWDER_SNOW_BREAK, SoundSource.BLOCKS, 6f, 0.3f);
+        }
+    }
+
+    /** A cell comes to rest: its snow runs out into a cone and the wreckage is buried in it. */
+    private static void deposit(Avalanche a, Cell c) {
+        ServerLevel level = a.level;
+        if (!level.hasChunk(c.bx >> 4, c.bz >> 4)) return;
+        Direction dir = c.dir();
+        if (c.mass >= 1f) SnowSystem.spill(level, c.bx, c.bz, Math.round(c.mass), dir, level.random);
+        if (c.debris != null && !c.debris.isEmpty()) Rubble.bury(level, c.bx, c.bz, dir, c.debris);
+    }
+
+    /** The top of the natural ground under whatever is built or grown on it, looking down from {@code y}. */
+    private static int groundBelow(ServerLevel level, int x, int z, int y) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
+        int minY = Math.max(level.getMinBuildHeight(), y - 24);
+        while (y > minY) {
+            BlockState s = level.getBlockState(m.setY(y));
+            if (s.is(SeasonTags.AVALANCHE_TERRAIN) && !SnowColumn.isSnow(s)) return y + 1;
+            y--;
+        }
+        return y + 1;
     }
 
     /** Like {@link SnowColumn#of} but looking down from {@code startY}, ignoring anything higher (roofs of snow sheds stay "below"). */
     static SnowColumn columnBelow(ServerLevel level, int x, int z, int startY) {
-        int y = Math.min(startY, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z) - 1);
+        int y = Math.min(startY, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
         int minY = level.getMinBuildHeight();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
         BlockState s = level.getBlockState(m);
@@ -178,177 +555,5 @@ public final class AvalancheManager {
             }
         }
         return new SnowColumn(x, z, top, depth, new BlockPos(x, y, z), y + 1);
-    }
-
-    /**
-     * The avalanche hits whatever stands at snow level in front of it. Plants always go; glass and
-     * leaves go unless destruction is off; with FULL_COLLAPSE a big, fast avalanche flattens wood,
-     * wool and other soft building blocks. Hard blocks (stone, bricks, deepslate, concrete, iron:
-     * blast resistance 6 and up) never break: walls and snow sheds built from them turn it aside.
-     * Returns true if it cleared the way.
-     */
-    private static boolean smashThrough(ServerLevel level, Avalanche a, int x, int z, int baseY) {
-        DestructionMode mode = SeasonsConfig.get().snowDestruction;
-        float force = a.mass * a.speed;
-        boolean cleared = true;
-        for (int y = 0; y <= 3; y++) { // everything up to the probe height: walls and low roofs
-            BlockPos p = new BlockPos(x, baseY + y, z);
-            BlockState s = level.getBlockState(p);
-            if (SnowColumn.passable(s) || SnowColumn.isSnow(s) || !s.getFluidState().isEmpty()) continue;
-            if (s.is(BlockTags.LOGS)) { // a tree trunk: only a big avalanche snaps it
-                if (!snapTree(level, a, p)) cleared = false;
-                continue;
-            }
-            if (canSmash(level, p, s, mode, force)) {
-                smash(level, a, p, s);
-                a.speed -= 0.04f * Math.max(0.5f, s.getBlock().getExplosionResistance());
-            } else {
-                cleared = false;
-            }
-        }
-        return cleared;
-    }
-
-    private static boolean canSmash(ServerLevel level, BlockPos p, BlockState s, DestructionMode mode, float force) {
-        if (level.getBlockEntity(p) != null || s.getDestroySpeed(level, p) < 0) return false;
-        if (s.canBeReplaced() || s.is(SeasonTags.SNOW_BURIES)) return true;
-        if (mode == DestructionMode.OFF) return false;
-        float resistance = s.getBlock().getExplosionResistance();
-        if (resistance >= HARD_RESISTANCE) return false;
-        if (s.is(SeasonTags.SNOW_FRAGILE)) return true;
-        return mode == DestructionMode.FULL_COLLAPSE && force > 6f + resistance * 8f;
-    }
-
-    /**
-     * Knocks a block out. Plants and glass just go; building blocks are torn loose and carried
-     * along as debris, and whatever they were holding up is checked for collapse.
-     */
-    private static void smash(ServerLevel level, Avalanche a, BlockPos p, BlockState s) {
-        boolean flimsy = s.canBeReplaced() || s.is(SeasonTags.SNOW_BURIES) || s.getCollisionShape(level, p).isEmpty();
-        BlockState debris = flimsy || !SeasonsConfig.get().avalancheRubble ? null : Rubble.debrisOf(s);
-        if (debris != null && a.debris.size() < Rubble.MAX_CARRIED) {
-            level.levelEvent(2001, p, net.minecraft.world.level.block.Block.getId(s));
-            level.setBlock(p, s.getFluidState().createLegacyBlock(), net.minecraft.world.level.block.Block.UPDATE_ALL);
-            a.debris.add(debris);
-        } else {
-            level.destroyBlock(p, true);
-        }
-        if (!flimsy) Collapse.queue(p);
-    }
-
-    private static boolean strongEnough(Avalanche a) {
-        return SeasonsConfig.get().snowDestruction != DestructionMode.OFF && a.mass * a.speed >= SeasonsConfig.get().avalancheTreeForce;
-    }
-
-    /**
-     * A big avalanche snaps a tree at snow level: the trunk and crown above go (logs carried off
-     * as debris, the leaves shredded), the stump stays. Costs it some speed. Returns true if it did.
-     */
-    private static boolean snapTree(ServerLevel level, Avalanche a, BlockPos start) {
-        if (!strongEnough(a) || !level.getBlockState(start).is(BlockTags.LOGS)) return false;
-        // Outside FULL_COLLAPSE only real trees go, not log cabins.
-        if (SeasonsConfig.get().snowDestruction != DestructionMode.FULL_COLLAPSE && !WoodRot.livingTree(level, start)) return false;
-        int snapY = start.getY();
-        // The trunk and branches above the snap: logs touching logs (diagonals too).
-        java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>();
-        it.unimi.dsi.fastutil.longs.LongOpenHashSet seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-        List<BlockPos> logs = new ArrayList<>();
-        q.add(start);
-        seen.add(start.asLong());
-        while (!q.isEmpty() && logs.size() < 64) {
-            BlockPos p = q.poll();
-            logs.add(p);
-            for (int dx = -1; dx <= 1; dx++) for (int dy = 0; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
-                BlockPos n = p.offset(dx, dy, dz);
-                if (n.getY() >= snapY && seen.add(n.asLong()) && level.getBlockState(n).is(BlockTags.LOGS)) q.add(n);
-            }
-        }
-        boolean keep = SeasonsConfig.get().avalancheRubble;
-        for (int i = 0; i < logs.size(); i++) {
-            BlockPos p = logs.get(i);
-            BlockState s = level.getBlockState(p);
-            if (keep && a.debris.size() < Rubble.MAX_CARRIED && i % 2 == 0) a.debris.add(s.getBlock().defaultBlockState());
-            level.setBlock(p, s.getFluidState().createLegacyBlock(), net.minecraft.world.level.block.Block.UPDATE_ALL);
-        }
-        // The crown is torn off with it (what's left further out decays on its own).
-        for (BlockPos p : logs) {
-            for (BlockPos n : BlockPos.betweenClosed(p.offset(-2, -1, -2), p.offset(2, 2, 2))) {
-                BlockState ns = level.getBlockState(n);
-                if (ns.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock
-                        && !ns.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) {
-                    level.setBlock(n, ns.getFluidState().createLegacyBlock(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
-                }
-            }
-        }
-        level.playSound(null, start, SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 3f, 0.5f);
-        level.playSound(null, start, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 2f, 0.6f);
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SPRUCE_LEAVES.defaultBlockState()),
-                start.getX() + 0.5, start.getY() + 2, start.getZ() + 0.5, 60, 1.5, 2, 1.5, 0.2);
-        a.speed *= 0.75f;
-        return true;
-    }
-
-    /** Blast resistance from which blocks shrug off avalanches (stone, cobblestone, bricks, deepslate, iron). */
-    private static final float HARD_RESISTANCE = 6f;
-
-    private static boolean trunkAt(ServerLevel level, SnowColumn c) {
-        for (int y = 0; y < 3; y++) {
-            if (level.getBlockState(new BlockPos(c.x(), c.baseY() + y, c.z())).is(BlockTags.LOGS)) return true;
-        }
-        return false;
-    }
-
-    /** Tree trunks in the two columns either side of the path. */
-    private static int treesBeside(ServerLevel level, SnowColumn c, Direction dir) {
-        int n = 0;
-        for (Direction side : new Direction[]{dir.getClockWise(), dir.getCounterClockWise()}) {
-            for (int y = 0; y < 3; y++) {
-                if (level.getBlockState(new BlockPos(c.x() + side.getStepX(), c.baseY() + y, c.z() + side.getStepZ())).is(BlockTags.LOGS)) {
-                    n++;
-                    break;
-                }
-            }
-        }
-        return n;
-    }
-
-    private static void impact(ServerLevel level, Avalanche a, SnowColumn c) {
-        int base = c.baseY();
-        double cx = c.x() + 0.5, cz = c.z() + 0.5;
-        DestructionMode mode = SeasonsConfig.get().snowDestruction;
-        float force = a.mass * a.speed;
-
-        for (int y = 0; y < 3; y++) {
-            BlockPos p = new BlockPos(c.x(), base + y, c.z());
-            BlockState s = level.getBlockState(p);
-            if (s.isAir() || SnowColumn.isSnow(s) || !s.getFluidState().isEmpty()) continue;
-            if (canSmash(level, p, s, mode, force)) smash(level, a, p, s);
-        }
-
-        // Only what is out in the open at snow level gets hit: under a snow shed roof you're safe.
-        float dmg = Math.min(12f, 2f + a.mass * a.speed / 6f);
-        double push = Math.min(1.6, 0.3 + a.mass * a.speed * 0.04);
-        AABB box = new AABB(c.x() - 1, base, c.z() - 1, c.x() + 2, base + 3, c.z() + 2);
-        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box)) {
-            e.hurt(level.damageSources().fallingBlock(null), dmg);
-            e.push(a.dir.getStepX() * push, 0.35, a.dir.getStepZ() * push);
-            e.hurtMarked = true;
-        }
-
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SNOW_BLOCK.defaultBlockState()),
-                cx, base + 0.8, cz, 25 + Math.min(60, a.mass), 1.2, 0.8, 1.2, 0.2);
-        level.sendParticles(ParticleTypes.SNOWFLAKE, cx, base + 1.5, cz, 15, 1.5, 1.0, 1.5, 0.05);
-        if (a.steps % 4 == 0) {
-            level.playSound(null, new BlockPos(c.x(), base, c.z()), SoundEvents.POWDER_SNOW_BREAK, SoundSource.BLOCKS, 3f, 0.4f);
-        }
-    }
-
-    /** Dump the carried snow where it stopped: it runs out into a cone at the snow's angle of repose. */
-    private static void deposit(Avalanche a) {
-        ServerLevel level = a.level;
-        SnowSystem.spill(level, a.x, a.z, a.mass, a.dir, level.random);
-        Rubble.bury(level, a.x, a.z, a.dir, a.debris);
-        level.playSound(null, new BlockPos(a.x, SnowColumn.of(level, a.x, a.z).baseY(), a.z),
-                SoundEvents.SNOW_PLACE, SoundSource.BLOCKS, 4f, 0.5f);
     }
 }

@@ -25,6 +25,9 @@ public final class SeasonTags {
     /** Pressure-treated wood: in the wooden tags, but never rots. */
     public static final TagKey<Block> TREATED = tag("treated");
 
+    /** Hot blocks that melt snow around them and keep it from settling (torches, fire, lava, furnaces...). */
+    public static final TagKey<Block> HEAT_SOURCES = tag("heat_sources");
+
     private static TagKey<Block> tag(String name) {
         return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(SeasonsMod.MOD_ID, name));
     }

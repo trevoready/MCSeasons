@@ -76,6 +76,16 @@ public class SeasonsConfig {
     public int slideDifferenceLayers = 2;
     /** Layers a non-steep edge holds before snow spills over it. */
     public int corniceLayers = 8;
+    /** Snow a tree crown holds before the rest drops through the branches to the ground. */
+    public int canopySnowLayers = 2;
+    /** Deep snow settles under its own weight, so a snowpack levels off instead of growing forever. */
+    public boolean snowSettling = true;
+    /** A slab avalanche's fracture runs this far across the slope from the break. */
+    public int avalancheReleaseRadius = 16;
+    /** Snow at least this deep (layers) on a steep slope goes when the slab releases. */
+    public int avalancheSlabLayers = 4;
+    /** Most columns of snow one avalanche can carry at once. */
+    public int avalancheMaxCells = 400;
     /** Layers that must spill at once off natural terrain to start an avalanche. */
     public int avalancheTriggerLayers = 6;
     public int maxActiveAvalanches = 4;
@@ -96,7 +106,8 @@ public class SeasonsConfig {
     /** Melting snow runs downhill as streams and pools in valleys and on river banks. */
     public boolean meltRunoff = true;
     /** Water units (8 = one block) each melted snow layer makes. Real snow is mostly air: 0.3-0.5 looks right. */
-    public float meltwaterPerLayer = 0.5f;
+    /** Fresh snow is about 10:1 snow to water: one layer (1/8 block) melts to 0.1 of a water level. */
+    public float meltwaterPerLayer = 0.1f;
     /** Cap on meltwater pond and stream blocks in the world. */
     public int maxRunoffBlocks = 20000;
     /** Performance: meltwater parcels traced downhill per tick. */
@@ -119,8 +130,8 @@ public class SeasonsConfig {
     public float riverDrainRate = 1.0f;
 
     // --- Avalanche debris ---
-    /** Force (snow layers x speed) at which an avalanche snaps the trees in its path and carries them off. */
-    public float avalancheTreeForce = 150f;
+    /** Energy (snow layers x speed squared) an avalanche spends to snap a tree in its path and carry it off. */
+    public float avalancheTreeForce = 60f;
     /** Trees and smashed blocks are carried along and buried in the deposit; they come out as rubble when it melts. */
     public boolean avalancheRubble = true;
 
@@ -153,6 +164,16 @@ public class SeasonsConfig {
             // FULL_SIM used to be a placeholder; configs from then get the real thing.
             if (instance.waterSimulation == WaterMode.NEAR_PLAYER) instance.waterSimulation = WaterMode.FULL_SIM;
             instance.configVersion = 2;
+        }
+        if (instance.configVersion < 3) {
+            // Meltwater used to be 2:1; real fresh snow is about 10:1.
+            if (instance.meltwaterPerLayer == 0.5f) instance.meltwaterPerLayer = 0.1f;
+            instance.configVersion = 3;
+        }
+        if (instance.configVersion < 4) {
+            // Avalanche force became energy (layers x speed squared) with slab avalanches.
+            if (instance.avalancheTreeForce == 150f) instance.avalancheTreeForce = 60f;
+            instance.configVersion = 4;
         }
         save();
     }

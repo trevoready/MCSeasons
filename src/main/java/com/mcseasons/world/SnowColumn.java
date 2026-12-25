@@ -5,6 +5,7 @@ import com.mcseasons.block.LeafPileBlock;
 import com.mcseasons.block.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SnowLayerBlock;
@@ -16,6 +17,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * Heights are measured in layers (8 per block) so piles can be compared exactly.
  */
 public record SnowColumn(int x, int z, int topSnowY, int depth, BlockPos support, int baseY) {
+
+    /** Most snow that builds up on the ground under a tree crown. */
+    static final int CANOPY_GROUND_MAX = 8;
 
     /** Absolute snow surface height in layers. */
     public int surface() { return baseY * 8 + depth; }
@@ -62,6 +66,29 @@ public record SnowColumn(int x, int z, int topSnowY, int depth, BlockPos support
         return new SnowColumn(x, z, top, depth, new BlockPos(x, y, z), y + 1);
     }
 
+    /** The snow column on the ground under a tree crown, looking down from {@code startY}; null if a trunk is in the way. */
+    static SnowColumn beneathCanopy(ServerLevel level, int x, int z, int startY) {
+        int minY = level.getMinBuildHeight();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, startY, z);
+        int y = startY;
+        BlockState s = level.getBlockState(m);
+        while (y > minY && !isSnow(s) && (passable(s) || s.is(BlockTags.LEAVES))) {
+            m.setY(--y);
+            s = level.getBlockState(m);
+        }
+        if (s.is(BlockTags.LOGS)) return null;
+        int depth = 0, top = -1;
+        if (isSnow(s)) {
+            top = y;
+            while (y > minY && isSnow(s)) {
+                depth += layersOf(s);
+                m.setY(--y);
+                s = level.getBlockState(m);
+            }
+        }
+        return new SnowColumn(x, z, top, depth, new BlockPos(x, y, z), y + 1);
+    }
+
     /** Top of the solid obstacle in a column, ignoring leaves and any snow lying on it. */
     public static int obstacleTop(ServerLevel level, int x, int z) {
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
@@ -73,6 +100,16 @@ public record SnowColumn(int x, int z, int topSnowY, int depth, BlockPos support
 
     /** Adds one snow layer on top. Returns false if snow can't sit here. */
     public boolean addLayer(ServerLevel level) {
+        BlockState under = level.getBlockState(support);
+        if (under.is(BlockTags.LEAVES) && depth >= com.mcseasons.config.SeasonsConfig.get().canopySnowLayers) {
+            // A tree crown holds only a little. Much of what it catches evaporates off the
+            // branches; the rest drops through to the ground, which stays shallow under trees.
+            if (level.random.nextFloat() < 0.6f) return true;
+            SnowColumn ground = beneathCanopy(level, x, z, support.getY() - 1);
+            return ground != null && ground.depth() < CANOPY_GROUND_MAX && ground.addLayer(level);
+        }
+        if (topSnowY < 0 && !under.getFluidState().isEmpty()) return true; // lands in water and melts
+        if (Heat.at(level, this) >= 0.5f) return true; // slumps or drifts in next to a fire and melts
         if (topSnowY >= 0) {
             BlockPos top = new BlockPos(x, topSnowY, z);
             BlockState s = level.getBlockState(top);

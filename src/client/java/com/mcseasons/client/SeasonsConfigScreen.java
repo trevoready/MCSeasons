@@ -69,11 +69,23 @@ public final class SeasonsConfigScreen {
         snow.addEntry(e.startIntSlider(t("Ledge hold (layers)"), c.corniceLayers, 0, 64).setDefaultValue(d.corniceLayers)
                 .setTooltip(t("Snow a flat edge holds before spilling over. Stair roofs always shed."))
                 .setSaveConsumer(v -> c.corniceLayers = v).build());
+        snow.addEntry(e.startIntSlider(t("Snow held by tree crowns (layers)"), c.canopySnowLayers, 0, 16).setDefaultValue(d.canopySnowLayers)
+                .setTooltip(t("More than this drops through the branches to the ground below."))
+                .setSaveConsumer(v -> c.canopySnowLayers = v).build());
+        snow.addEntry(bool(e, "Snow settles", c.snowSettling, d.snowSettling,
+                "Deep snow packs down under its own weight, so the snowpack levels off.", v -> c.snowSettling = v));
+        snow.addEntry(e.startIntSlider(t("Avalanche fracture radius"), c.avalancheReleaseRadius, 0, 48).setDefaultValue(d.avalancheReleaseRadius)
+                .setTooltip(t("How far the crack runs across a loaded slope: the whole slab inside it comes down."))
+                .setSaveConsumer(v -> c.avalancheReleaseRadius = v).build());
+        snow.addEntry(e.startIntSlider(t("Avalanche slab depth (layers)"), c.avalancheSlabLayers, 1, 32).setDefaultValue(d.avalancheSlabLayers)
+                .setSaveConsumer(v -> c.avalancheSlabLayers = v).build());
+        snow.addEntry(e.startIntSlider(t("Avalanche size limit (columns)"), c.avalancheMaxCells, 16, 2000).setDefaultValue(d.avalancheMaxCells)
+                .setSaveConsumer(v -> c.avalancheMaxCells = v).build());
         snow.addEntry(e.startIntSlider(t("Avalanche trigger (layers)"), c.avalancheTriggerLayers, 1, 64).setDefaultValue(d.avalancheTriggerLayers)
                 .setSaveConsumer(v -> c.avalancheTriggerLayers = v).build());
         snow.addEntry(e.startFloatField(t("Avalanche tree-snapping force"), c.avalancheTreeForce).setDefaultValue(d.avalancheTreeForce)
                 .setMin(0).setMax(10000)
-                .setTooltip(t("Snow layers x speed at which an avalanche snaps trees and carries them off. Smaller ones are stopped by trees."))
+                .setTooltip(t("Energy (snow layers x speed squared) an avalanche spends to snap a tree. Smaller ones are stopped by trees."))
                 .setSaveConsumer(v -> c.avalancheTreeForce = v).build());
         snow.addEntry(bool(e, "Avalanche rubble", c.avalancheRubble, d.avalancheRubble,
                 "Trees and smashed blocks are buried in the avalanche deposit and left as rubble when it melts.", v -> c.avalancheRubble = v));
@@ -85,7 +97,7 @@ public final class SeasonsConfigScreen {
         melt.addEntry(bool(e, "Snowmelt runoff", c.meltRunoff, d.meltRunoff,
                 "Melting snow runs downhill as streams, fills valleys and floods river banks, then dries up.", v -> c.meltRunoff = v));
         melt.addEntry(e.startFloatField(t("Meltwater per snow layer"), c.meltwaterPerLayer).setDefaultValue(d.meltwaterPerLayer).setMin(0).setMax(8)
-                .setTooltip(t("8 = one block of water. Snow is mostly air, so 0.3-0.5 is realistic."))
+                .setTooltip(t("8 = one block of water. Fresh snow is about 10:1 snow to water, so 0.1 is realistic."))
                 .setSaveConsumer(v -> c.meltwaterPerLayer = v).build());
         melt.addEntry(e.startFloatField(t("Pond drying speed"), c.runoffDryRate).setDefaultValue(d.runoffDryRate).setMin(0).setMax(20)
                 .setSaveConsumer(v -> c.runoffDryRate = v).build());

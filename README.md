@@ -24,7 +24,9 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 **Winter**
 - Nothing in `#mcseasons:winter_dormant` grows (crops, saplings, cane, cactus, ...), unless block light is at least `greenhouseLight` (a greenhouse).
 - Snow builds up in layers and then becomes snow blocks. Its load is checked against the roof underneath (see `snowDestruction`).
-- Steep (stair) roofs shed their snow over the edge. Flat roofs and ledges hold up to `corniceLayers` first.
+- Steep (stair) roofs shed their snow over the edge. Flat roofs and ledges hold up to `corniceLayers` first, but a post, a wall top or the end of a ridge, with drops on several sides, keeps only a thin cap.
+- **Snow settles.** Deep snow packs down under its own weight, faster the deeper it is, so steady snowfall levels off at about two blocks instead of piling up without end (`snowSettling`).
+- **Trees catch snow.** A tree crown holds only `canopySnowLayers` (2). Much of what falls on it evaporates off the branches, and the rest drops through, so the ground under trees gets only a shallow cover.
 - Snow drifts work like the leaves, with the same gusty wind:
   - **Falling snow** comes down at a slant in wind. A flake that hits a wall drops at its foot; one skimming over a wall drops into the calm air behind it. Tree crowns catch some.
   - **Loose snow** bounces along the ground in gusts and stops in lulls, against steps and walls, and in hollows, so trenches and dug paths fill back in. In blizzards, stripped snow is lifted and blown further.
@@ -35,17 +37,18 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - The snowpack reacts: dig into a drift, blow it up, or remove the block holding it, and the taller snow around the gap slumps in over a few seconds.
 - Unsupported snow falls: dig out the bottom of a snow stack, tunnel into a drift or undercut a snowy ledge, and the snow blocks above drop like sand (setting `snowBlockGravity`; turn it off to keep snow-block roofs like igloos up).
 - Disturbances can set off avalanches: a snowball hit, landing hard on snow, or an explosion's shockwave (which reaches about 3× the blast radius). Deep snow on a natural slope can break loose when shaken. Deeper snow, steeper slopes and harder hits make it more likely.
-- Torches (block light ≥ `torchMeltLight`) melt snow and stop it settling, so a line of torches keeps a path clear.
+- **Heat melts snow.** Torches, fire, campfires, lava, magma, lit furnaces, smokers and blast furnaces, lanterns and candles (the `#mcseasons:heat_sources` tag) melt the snow around them. The heat fades out over about 6 blocks and reaches the nearest part of a pile, so a torch melts a bowl, clear for a couple of blocks and thinning out beyond. Snow can't settle close to the heat, and snow that slumps or drifts in melts. Snow melted right by a fire steams off instead of running off, so it doesn't flood out the torch. Glowstone and other cold lights don't melt anything.
 - Still water freezes from the shore inward as **Thin Ice**, which thickens over time into vanilla ice (a boat highway). Sprinting on young thin ice cracks it.
-- Avalanche rule: snow that is `slideDifferenceLayers` taller than a neighbouring pile slides onto it. Large spills off natural slopes become avalanches. Where an avalanche stops, its snow runs out into a cone.
-- **Avalanches have speed.** They pick up speed on steep slopes and snow as they go, and a big one runs out 20-odd blocks across flat ground at the bottom before friction stops it. They knock entities around (harder the bigger and faster they are).
-  - **Trees:** an ordinary avalanche can't go through a trunk. Trees beside its path brake it, and snow piles up behind them; a stand of trees stops it.
-  - **Big avalanches snap trees.** Once its force (snow carried × speed) passes `avalancheTreeForce`, an avalanche breaks the trees in its way at snow level. The stump stays, the crown is torn off, and the logs are swept along. Each tree it snaps costs it a quarter of its speed, so a dense forest still stops it in the end.
+- Avalanche rule: snow that is `slideDifferenceLayers` taller than a neighbouring pile slides onto it. Large spills off natural slopes become avalanches.
+- **Slab avalanches.** When a loaded slope lets go, the crack runs across the snowpack: every column with at least `avalancheSlabLayers` of snow on steep natural ground (about 26° or more) within `avalancheReleaseRadius` blocks of the break releases at once, down to a thin bed layer. The whole slab comes down together as a wide front.
+  - **It flows like a heavy fluid.** Each part of the front has its own mass and speed. It speeds up on steep ground, up to about 40 blocks a second, and friction and drag slow it on the flat. It spreads out where it's thick and funnels into gullies, and it scours up the old snow it runs over, getting heavier. A slide off a 30-block slope runs out about as far again across the flat at the bottom.
+  - **It takes out what it can pay for.** Everything in its path costs energy (snow carried × speed²): plants almost nothing, glass and leaves a little, wooden walls more, a tree `avalancheTreeForce`. A big, fast avalanche flattens a forest and wooden buildings; a small one is stopped by the first trees and piles up behind them. Snapped trees lose their trunk and crown at snow level, and the logs are swept along. Whatever lost its support then has to stand on its own (see *Structures* below).
+  - **It stops when its energy runs out**, dumping its snow in a cone and burying the wreckage in it. Entities caught in it are hurt and swept along, harder the bigger and faster it is.
   - **Rubble:** snapped logs and the wreckage of anything it flattened are carried along and buried in the deposit. When that snow melts in spring they come out as a rubble field of fallen logs and broken planks at the end of the slide path. A later avalanche that scours the deposit picks the debris up again.
-  - **What breaks:** plants always go. Glass and leaves go unless `snowDestruction` is `OFF`. With `FULL_COLLAPSE`, a big, fast avalanche flattens wood, wool and other soft building blocks up to four blocks high, low roofs included. Whatever they held up then has to stand on its own (see *Structures* below).
-  - **Hard blocks:** stone, cobblestone, bricks, deepslate, iron and anything else with blast resistance 6 or more never break. A wall or wedge of them turns an avalanche aside or stops it, so build one uphill of a house.
+  - **What breaks:** with `snowDestruction` `OFF`, only plants. With `WEAK_BLOCKS` (the default), anything softer than stone: glass, leaves, wood, wool, trees. With `FULL_COLLAPSE`, even stone walls and containers, if it has the energy. Obsidian and other blast-proof blocks never break.
+  - **Hard blocks:** outside `FULL_COLLAPSE`, stone, cobblestone, bricks, deepslate, iron and anything else with blast resistance 6 or more never break. A wall or wedge of them turns an avalanche aside or stops it, so build one uphill of a house.
   - **Snow sheds:** a hard roof over a path or building, in line with the slope, lets avalanches run over the top. Only what is out in the open at snow level gets hit; anyone underneath is safe.
-  - Start one yourself with `/seasons avalanche <layers>` (works from `/execute positioned … rotated …` too).
+  - Start one yourself with `/seasons avalanche <layers>`, standing on a snowy slope and looking downhill (works from `/execute positioned … rotated …` too). It reports how many columns of slab broke loose.
 - Snow that falls off a ledge or cliff runs down the pile at the bottom until the slope can hold it, so the foot of a cliff builds a cone of snow instead of a pillar. Snow that runs into water melts.
 - **Icicles** grow under snowy ledges and eaves when meltwater drips off the edge and refreezes: low winter sun on the snow, or a lit (heated) building, while the air is below freezing. They form only on outside edges, never on ceilings, grow up to `icicleMaxLength` blocks and use up snow from the ledge as they grow. In a thaw, or near torches, they drip away, and big ones can snap off. Breaking the ledge, shooting an icicle or brushing past it knocks it down; falling icicles hurt whatever is below and shatter on landing.
 
@@ -54,7 +57,7 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - Trees leaf out the same way: valleys go green first and the green climbs to the treeline over the first 60% of spring.
 - Snow in direct sunlight melts quickly. The game casts a ray toward the sun, so snow in shade lasts much longer.
 - Roofs and ledges drip as their snow melts: off the underside of overhangs and over the lip of every edge (client particles).
-- **Snowmelt runoff.** Every melted layer of snow becomes meltwater (`meltwaterPerLayer`, default half a layer's worth, because snow is mostly air) that runs downhill along the ground, under the snowpack, off roofs and down mountainsides:
+- **Snowmelt runoff.** Every melted layer of snow becomes meltwater (`meltwaterPerLayer`: fresh snow is about 10:1 snow to water, so a block of snow melts to a tenth of a block of water) that runs downhill along the ground, under the snowpack, off roofs and down mountainsides:
   - **Streams:** where enough water keeps passing the same spot on natural ground, a stream appears and cascades down the slope. Streams dry up within a minute or so of the melt stopping.
   - **Valleys and hollows** fill from the bottom up into ponds. When a pond is full it spills over its lowest edge and the water runs on downhill, so chains of hollows fill one after another. Avalanche piles in hollows melt into ponds this way.
   - **Rivers and lakes** that meltwater reaches rise by up to `maxRiverRise` blocks and flood their banks. Water reaching the sea is gone. Anything left over soaks in and raises the water balance, so rivers everywhere rise in a big melt.
@@ -126,13 +129,18 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 | `snowBlockGravity` | true | Snow blocks with nothing under them fall when something nearby changes |
 | `icicleMaxLength` | 3 | Longest an icicle grows, in blocks |
 | `meltRunoff` | true | Melting snow runs off as streams and fills valleys and river banks (off: it only raises the water balance) |
-| `meltwaterPerLayer` | 0.5 | Water units per melted snow layer (8 units = 1 block of water) |
+| `meltwaterPerLayer` | 0.1 | Water units per melted snow layer (8 units = 1 block of water; 0.1 is the real 10:1 ratio) |
 | `runoffDryRate` | 1.0 | How fast meltwater ponds and floods dry up |
 | `maxRunoffBlocks` | 20000 | Cap on meltwater pond and stream blocks |
 | `runoffParcelsPerTick` | 48 | Performance: meltwater traced downhill per tick |
 | `floodScour` | true | Running meltwater and rising water wash away snow and carry leaf piles to the shore |
 | `riverDrainRate` | 1.0 | How fast raised rivers and lakes drain downstream toward the sea (higher water drains faster) |
-| `avalancheTreeForce` | 150 | Force (snow layers × speed) at which an avalanche snaps trees instead of being stopped by them |
+| `avalancheTreeForce` | 60 | Energy (snow layers × speed²) an avalanche spends to snap a tree; less and the tree stops it |
+| `avalancheReleaseRadius` | 16 | How far a slab avalanche's crack runs across the slope |
+| `avalancheSlabLayers` | 4 | Snow at least this deep on a steep slope goes when the slab releases |
+| `avalancheMaxCells` | 400 | Most columns of snow one avalanche carries (performance) |
+| `canopySnowLayers` | 2 | Snow a tree crown holds; the rest evaporates or drops through |
+| `snowSettling` | true | Deep snow packs down so the snowpack levels off |
 | `avalancheRubble` | true | Snapped trees and smashed blocks are buried in the deposit and left as rubble when it melts |
 | `woodRot` | true | Wood standing in water rots into Rotten Wood and crumbles |
 | `woodRotRate` | 1.0 | Rot speed. At 1, flooded planks rot through in about a day and a half of summer |

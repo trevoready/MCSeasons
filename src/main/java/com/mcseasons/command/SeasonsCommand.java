@@ -164,8 +164,11 @@ public final class SeasonsCommand {
         int layers = IntegerArgumentType.getInteger(c, "layers");
         var pos = c.getSource().getPosition();
         int x = Mth.floor(pos.x) + dir.getStepX() * 2, z = Mth.floor(pos.z) + dir.getStepZ() * 2;
-        AvalancheManager.start(c.getSource().getLevel(), x, z, layers, dir);
-        say(c, "Avalanche released toward " + dir.getName());
+        if (!AvalancheManager.start(c.getSource().getLevel(), x, z, layers, dir)) {
+            say(c, "No avalanche: they're turned off, or too many are already running");
+            return 0;
+        }
+        say(c, "Avalanche released toward " + dir.getName() + ": the slab broke loose over " + AvalancheManager.lastReleased + " columns");
         return 1;
     }
 
