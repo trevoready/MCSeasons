@@ -148,8 +148,8 @@ public final class SeasonsConfigScreen {
                 .setSaveConsumer(v -> c.maxRiverRise = v).build());
         water.addEntry(e.startIntSlider(t("Max river drop"), c.maxRiverDrop, 0, 2).setDefaultValue(d.maxRiverDrop)
                 .setSaveConsumer(v -> c.maxRiverDrop = v).build());
-        water.addEntry(e.startIntField(t("Small pond size"), c.smallPondSize).setDefaultValue(d.smallPondSize).setMin(0).setMax(1000)
-                .setTooltip(t("Water bodies with fewer surface blocks dry up completely in droughts."))
+        water.addEntry(e.startIntField(t("Protected pond size"), c.smallPondSize).setDefaultValue(d.smallPondSize).setMin(0).setMax(2048)
+                .setTooltip(t("Near-player mode: water bodies with fewer surface blocks never drop in droughts."))
                 .setSaveConsumer(v -> c.smallPondSize = v).build());
         water.addEntry(e.startIntField(t("Max flood blocks"), c.maxFloodBlocks).setDefaultValue(d.maxFloodBlocks).setMin(0).setMax(100000)
                 .setSaveConsumer(v -> c.maxFloodBlocks = v).build());

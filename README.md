@@ -85,7 +85,7 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
   - Turn it off with `structuralCollapse`.
 
 **Summer**
-- In dry spells, small ponds dry up completely, rivers drop up to `maxRiverDrop` blocks, farmland away from water dries out, and grass turns yellow.
+- In dry spells, natural rivers and lakes drop up to `maxRiverDrop` blocks, a whole layer at a time so the surface stays level. Water players use is left alone: bodies under `smallPondSize` (200) surface blocks, covered water, water edged with built blocks, and water next to farmland never drop. Also in dry spells, farmland away from water dries out, and grass turns yellow.
 - Dry thunderstorms (wind and lightning, no rain) start fires; lightning catches best on the driest ground. Fire spreads downwind across grass and leaves **Burned Soil**, and stops when it reaches water or when it rains.
 - **Dryness is local.** How readily a spot burns depends on the season (summer worst, then autumn), the water balance, days since rain, the biome (savanna and badlands burn more, cold and jungle biomes less) and open sun. Snow, streams, ponds, floods or lakes within a few blocks make ground hard to light, so meltwater country stays green while dry hillsides burn.
 - **Crown fires:** in very dry, windy weather, flames leap 2–4 blocks downwind through the treetops, so forest fires outrun the ground fire.

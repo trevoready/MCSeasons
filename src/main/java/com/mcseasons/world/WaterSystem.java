@@ -33,7 +33,6 @@ import java.util.List;
 public final class WaterSystem {
     private WaterSystem() {}
 
-    private static final int FILL_LIMIT = 400;
     /** Seasonal temperature below which open sea starts to freeze (fresh water freezes at 0.15). */
     private static final float SEA_FREEZE = -0.45f;
 
@@ -153,8 +152,7 @@ public final class WaterSystem {
         while (dried < 8 && st.dried.contains(pos.above(dried + 1).asLong())) dried++;
 
         if (target < 0) {
-            if (dried < -target) dryLayer(level, pos, st, false);
-            else dryLayer(level, pos, st, true); // small ponds keep drying until they're gone
+            if (dried < -target) dryLayer(level, pos, st);
             if (dried > -target) restoreLayer(level, pos.above(), st);
         } else {
             if (dried > 0) restoreLayer(level, pos.above(), st);
@@ -178,34 +176,57 @@ public final class WaterSystem {
         st.setDirty();
     }
 
-    /** Removes the top layer of a connected body of water. */
-    private static void dryLayer(ServerLevel level, BlockPos start, SeasonState st, boolean onlySmall) {
+    /** Bodies bigger than this aren't measured, so they don't drop (a partial layer would leave steps). */
+    private static final int MAX_DRY_BODY = 2048;
+
+    /**
+     * Drought lowers the top layer of a natural lake or river, all of it at once so the surface
+     * stays level. It never touches small or covered water, water lined with built blocks, or
+     * water within reach of farmland: players' water stays put.
+     */
+    private static void dryLayer(ServerLevel level, BlockPos start, SeasonState st) {
         List<BlockPos> cells = new ArrayList<>();
         LongOpenHashSet seen = new LongOpenHashSet();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         queue.add(start);
         seen.add(start.asLong());
-        while (!queue.isEmpty() && cells.size() < FILL_LIMIT) {
+        while (!queue.isEmpty() && cells.size() <= MAX_DRY_BODY) {
             BlockPos p = queue.poll();
+            if (!level.canSeeSky(p.above())) return; // under a roof or a bridge: someone's water
             cells.add(p);
-            for (Direction d : Direction.Plane.HORIZONTAL) {
+            boolean shore = false;
+            for (Direction d : Direction.values()) {
+                if (d == Direction.UP) continue;
                 BlockPos q = p.relative(d);
-                if (!seen.add(q.asLong()) || !level.isLoaded(q)) continue;
-                if (isSurfaceWater(level, q) && !isOceanic(level.getBiome(q))) queue.add(q);
+                if (!level.isLoaded(q)) return;
+                BlockState qs = level.getBlockState(q);
+                if (d != Direction.DOWN && isSurfaceWater(level, q)) {
+                    if (seen.add(q.asLong()) && !isOceanic(level.getBiome(q))) queue.add(q);
+                    continue;
+                }
+                if (qs.is(Blocks.WATER)) continue;
+                if (d != Direction.DOWN) shore = true;
+                if (Collapse.structural(level, q, qs)) return; // lined with built blocks
             }
+            if (shore && nearFarmland(level, p)) return;
         }
-        boolean complete = queue.isEmpty();
-        boolean small = complete && cells.size() < SeasonsConfig.get().smallPondSize;
-        if (onlySmall && !small) return;
-        if (!small) {
-            // Big rivers and lakes keep a channel of water: need two blocks of depth below.
-            if (!level.getBlockState(start.below()).is(Blocks.WATER) || !level.getBlockState(start.below(2)).is(Blocks.WATER)) return;
-        }
+        // Smaller bodies (farm holes, fountains, pools) are left alone.
+        if (!queue.isEmpty() || cells.size() < Math.max(1, SeasonsConfig.get().smallPondSize)) return;
+        // Rivers and lakes keep a channel of water: need two blocks of depth below where it was checked.
+        if (!level.getBlockState(start.below()).is(Blocks.WATER) || !level.getBlockState(start.below(2)).is(Blocks.WATER)) return;
         for (BlockPos p : cells) {
             level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             st.dried.add(p.asLong());
         }
         st.setDirty();
+    }
+
+    /** Farmland that this water could be hydrating (4 blocks around, level with it or one below). */
+    private static boolean nearFarmland(ServerLevel level, BlockPos p) {
+        for (BlockPos q : BlockPos.betweenClosed(p.offset(-4, -1, -4), p.offset(4, 0, 4))) {
+            if (level.getBlockState(q).is(Blocks.FARMLAND)) return true;
+        }
+        return false;
     }
 
     /** Refills a dried layer (all connected dried cells at this height). */
@@ -214,7 +235,7 @@ public final class WaterSystem {
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         queue.add(start);
         int n = 0;
-        while (!queue.isEmpty() && n < FILL_LIMIT * 2) {
+        while (!queue.isEmpty() && n < MAX_DRY_BODY * 2) {
             BlockPos p = queue.poll();
             if (!st.dried.remove(p.asLong())) continue;
             n++;

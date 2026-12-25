@@ -104,8 +104,8 @@ public class SeasonsConfig {
     public int maxFloodBlocks = 6000;
     public int maxRiverRise = 2;
     public int maxRiverDrop = 2;
-    /** Water bodies smaller than this (surface blocks) dry up completely in a drought. */
-    public int smallPondSize = 48;
+    /** NEAR_PLAYER: water bodies smaller than this (surface blocks) never drop in a drought (farm holes, pools, fountains). */
+    public int smallPondSize = 200;
     /** Melting snow runs downhill as streams and pools in valleys and on river banks. */
     public boolean meltRunoff = true;
     /** Water units (8 = one block) each melted snow layer makes. Real snow is mostly air: 0.3-0.5 looks right. */
@@ -183,6 +183,11 @@ public class SeasonsConfig {
             // The slide rule was 2 layers per block (14 degrees); real snow holds 30-45 degrees.
             if (instance.slideDifferenceLayers == 2) instance.slideDifferenceLayers = 8;
             instance.configVersion = 5;
+        }
+        if (instance.configVersion < 6) {
+            // Small ponds used to dry out completely; now they're protected and this is the floor.
+            if (instance.smallPondSize == 48) instance.smallPondSize = 200;
+            instance.configVersion = 6;
         }
         save();
     }
