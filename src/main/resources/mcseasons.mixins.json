@@ -8,6 +8,7 @@
     "BlockFallOnMixin",
     "BlockItemMixin",
     "BlockStateBaseMixin",
+    "BucketItemMixin",
     "ExplosionMixin",
     "FireBlockMixin",
     "FlowingFluidInvoker",

@@ -177,11 +177,11 @@ public final class WaterSim {
         activate(key);
     }
 
-    /** A player broke or placed something: wake the water around it. */
+    /** Something was broken, placed, poured or blown up here: wake the water at and around it. */
     public static void disturb(ServerLevel level, BlockPos pos) {
         if (!enabled()) return;
-        for (Direction d : Direction.values()) {
-            BlockPos p = pos.relative(d);
+        for (int i = -1; i < 6; i++) {
+            BlockPos p = i < 0 ? pos : pos.relative(Direction.from3DDataValue(i));
             if (!isSource(level.getBlockState(p))) continue;
             Col col = resolve(level, p.getX(), p.getY(), p.getZ());
             if (col == null || col.sea()) continue;
