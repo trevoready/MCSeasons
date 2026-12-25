@@ -257,15 +257,21 @@ public final class SeasonsCommand {
         try {
             if (key.equals("daysPerSeason")) {
                 // Keep the same point in the year rather than jumping to another season.
-                WeatherController.setDaysPerSeason(c.getSource().getServer(), Integer.parseInt(value));
+                int days = Integer.parseInt(value);
+                if (days < 1 || days > 365) throw new IllegalArgumentException("daysPerSeason must be between 1 and 365");
+                WeatherController.setDaysPerSeason(c.getSource().getServer(), days);
             } else {
                 SeasonsConfig.setValue(key, value);
             }
             say(c, key + " = " + SeasonsConfig.getValue(key));
             WeatherController.syncAll(c.getSource().getServer());
             return 1;
+        } catch (IllegalArgumentException e) {
+            c.getSource().sendFailure(Component.literal(e instanceof NumberFormatException
+                    ? key + " needs a number, not " + value : e.getMessage()));
+            return 0;
         } catch (Exception e) {
-            c.getSource().sendFailure(Component.literal("Couldn't set " + key + " to " + value));
+            c.getSource().sendFailure(Component.literal("Unknown setting " + key));
             return 0;
         }
     }

@@ -84,6 +84,9 @@ public final class SeasonsConfigScreen {
                 .setSaveConsumer(v -> c.avalancheSlabLayers = v).build());
         snow.addEntry(e.startIntSlider(t("Avalanche size limit (columns)"), c.avalancheMaxCells, 16, 2000).setDefaultValue(d.avalancheMaxCells)
                 .setSaveConsumer(v -> c.avalancheMaxCells = v).build());
+        snow.addEntry(e.startIntSlider(t("Avalanches at once"), c.maxActiveAvalanches, 0, 64).setDefaultValue(d.maxActiveAvalanches)
+                .setTooltip(t("How many avalanches can run at the same time. 0 turns them off."))
+                .setSaveConsumer(v -> c.maxActiveAvalanches = v).build());
         snow.addEntry(e.startIntSlider(t("Avalanche trigger (layers)"), c.avalancheTriggerLayers, 1, 64).setDefaultValue(d.avalancheTriggerLayers)
                 .setSaveConsumer(v -> c.avalancheTriggerLayers = v).build());
         snow.addEntry(e.startFloatField(t("Avalanche tree-snapping force"), c.avalancheTreeForce).setDefaultValue(d.avalancheTreeForce)
@@ -144,6 +147,9 @@ public final class SeasonsConfigScreen {
         water.addEntry(e.startIntField(t("Water cells per tick"), c.waterCellsPerTick).setDefaultValue(d.waterCellsPerTick).setMin(0).setMax(100000)
                 .setTooltip(t("Performance: how much water moves each tick."))
                 .setSaveConsumer(v -> c.waterCellsPerTick = v).build());
+        water.addEntry(e.startIntField(t("Max water cells"), c.maxWaterCells).setDefaultValue(d.maxWaterCells).setMin(0).setMax(2_000_000)
+                .setTooltip(t("Finite water: cap on tracked water cells. Past it, new water soaks into the ground."))
+                .setSaveConsumer(v -> c.maxWaterCells = v).build());
         water.addEntry(e.startIntSlider(t("Max river rise"), c.maxRiverRise, 0, 2).setDefaultValue(d.maxRiverRise)
                 .setSaveConsumer(v -> c.maxRiverRise = v).build());
         water.addEntry(e.startIntSlider(t("Max river drop"), c.maxRiverDrop, 0, 2).setDefaultValue(d.maxRiverDrop)
@@ -176,6 +182,9 @@ public final class SeasonsConfigScreen {
                 .setMin(0).setMax(8)
                 .setTooltip(t("How much weather work each loaded chunk does per tick."), t("Higher = faster snow/melt/floods, more CPU."))
                 .setSaveConsumer(v -> c.columnsPerChunkPerTick = v).build());
+        perf.addEntry(e.startIntSlider(t("Fast-forward radius"), c.simulationRadius, 1, 256).setDefaultValue(d.simulationRadius)
+                .setTooltip(t("Blocks around you that /seasons simulate works on."))
+                .setSaveConsumer(v -> c.simulationRadius = v).build());
         perf.addEntry(e.startIntSlider(t("Wind carries per tick"), c.maxWindCarriesPerTick, 0, 512).setDefaultValue(d.maxWindCarriesPerTick)
                 .setSaveConsumer(v -> c.maxWindCarriesPerTick = v).build());
 

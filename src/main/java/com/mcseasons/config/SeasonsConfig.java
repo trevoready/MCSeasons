@@ -108,8 +108,7 @@ public class SeasonsConfig {
     public int smallPondSize = 200;
     /** Melting snow runs downhill as streams and pools in valleys and on river banks. */
     public boolean meltRunoff = true;
-    /** Water units (8 = one block) each melted snow layer makes. Real snow is mostly air: 0.3-0.5 looks right. */
-    /** Fresh snow is about 10:1 snow to water: one layer (1/8 block) melts to 0.1 of a water level. */
+    /** Water units (8 = one block) each melted snow layer makes. Fresh snow is about 10:1 snow to water: one layer (1/8 block) melts to 0.1 of a water level. */
     public float meltwaterPerLayer = 0.1f;
     /** Cap on meltwater pond and stream blocks in the world. */
     public int maxRunoffBlocks = 20000;
@@ -193,6 +192,7 @@ public class SeasonsConfig {
     }
 
     public static void save() {
+        clampAll(); // the settings screen writes fields directly: keep them in range
         try {
             Files.createDirectories(PATH.getParent());
             try (Writer w = Files.newBufferedWriter(PATH)) { GSON.toJson(instance, w); }
@@ -217,17 +217,86 @@ public class SeasonsConfig {
         return String.valueOf(SeasonsConfig.class.getField(key).get(instance));
     }
 
+    /** Allowed range of each number setting; any number not listed must be 0 or more and at most a million. */
+    private static final java.util.Map<String, double[]> RANGES = java.util.Map.ofEntries(
+            java.util.Map.entry("daysPerSeason", new double[]{1, 365}),
+            java.util.Map.entry("columnsPerChunkPerTick", new double[]{0, 16}),
+            java.util.Map.entry("simulationRadius", new double[]{1, 256}),
+            java.util.Map.entry("maxSnowDepthLayers", new double[]{1, 256}),
+            java.util.Map.entry("roofCapacityLayers", new double[]{1, 256}),
+            java.util.Map.entry("slideDifferenceLayers", new double[]{1, 16}),
+            java.util.Map.entry("wetSlideDifferenceLayers", new double[]{1, 16}),
+            java.util.Map.entry("corniceLayers", new double[]{0, 64}),
+            java.util.Map.entry("canopySnowLayers", new double[]{0, 64}),
+            java.util.Map.entry("avalancheReleaseRadius", new double[]{1, 64}),
+            java.util.Map.entry("avalancheSlabLayers", new double[]{1, 256}),
+            java.util.Map.entry("avalancheMaxCells", new double[]{1, 4096}),
+            java.util.Map.entry("avalancheTriggerLayers", new double[]{1, 256}),
+            java.util.Map.entry("maxActiveAvalanches", new double[]{0, 64}),
+            java.util.Map.entry("icicleMaxLength", new double[]{1, 16}),
+            java.util.Map.entry("maxRiverRise", new double[]{0, 16}),
+            java.util.Map.entry("maxRiverDrop", new double[]{0, 16}),
+            java.util.Map.entry("smallPondSize", new double[]{0, 2048}),
+            java.util.Map.entry("meltwaterPerLayer", new double[]{0, 8}),
+            java.util.Map.entry("waterCellsPerTick", new double[]{0, 100_000}),
+            java.util.Map.entry("maxWaterCells", new double[]{0, 2_000_000}),
+            java.util.Map.entry("woodRotRate", new double[]{0, 1000}),
+            java.util.Map.entry("greenhouseLight", new double[]{0, 15}));
+
+    private static double[] range(String key) {
+        return RANGES.getOrDefault(key, new double[]{0, 1_000_000});
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void setValue(String key, String raw) throws ReflectiveOperationException {
+        if (key.equals("configVersion")) throw new IllegalArgumentException("configVersion is managed by the mod");
         Field f = SeasonsConfig.class.getField(key);
         Class<?> t = f.getType();
         Object v;
-        if (t == int.class) v = Integer.parseInt(raw);
-        else if (t == float.class) v = Float.parseFloat(raw);
-        else if (t == boolean.class) v = Boolean.parseBoolean(raw);
-        else if (t.isEnum()) v = Enum.valueOf((Class<Enum>) t, raw.toUpperCase());
-        else v = raw;
+        if (t == int.class || t == float.class) {
+            double d = Double.parseDouble(raw);
+            double[] r = range(key);
+            if (Double.isNaN(d) || d < r[0] || d > r[1]) {
+                throw new IllegalArgumentException(key + " must be between " + fmt(r[0]) + " and " + fmt(r[1]));
+            }
+            if (t == int.class && d != Math.rint(d)) throw new IllegalArgumentException(key + " must be a whole number");
+            v = t == int.class ? (Object) (int) d : (Object) (float) d;
+        } else if (t == boolean.class) {
+            if (!raw.equalsIgnoreCase("true") && !raw.equalsIgnoreCase("false")) throw new IllegalArgumentException(key + " must be true or false");
+            v = Boolean.parseBoolean(raw);
+        } else if (t.isEnum()) {
+            try {
+                v = Enum.valueOf((Class<Enum>) t, raw.toUpperCase(java.util.Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException(key + " must be one of " + java.util.Arrays.toString(t.getEnumConstants()));
+            }
+        } else v = raw;
         f.set(instance, v);
         save();
+    }
+
+    private static String fmt(double d) {
+        return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d);
+    }
+
+    /** Pulls hand-edited out-of-range numbers back into range (logged), so a bad file can't break the world. */
+    private static void clampAll() {
+        for (Field f : SeasonsConfig.class.getFields()) {
+            if (Modifier.isStatic(f.getModifiers()) || f.getName().equals("configVersion")) continue;
+            try {
+                double[] r = range(f.getName());
+                if (f.getType() == int.class) {
+                    int v = f.getInt(instance), c = (int) Math.max(r[0], Math.min(r[1], v));
+                    if (c != v) { f.setInt(instance, c); SeasonsMod.LOGGER.warn("mcseasons.json: {} = {} is out of range, using {}", f.getName(), v, c); }
+                } else if (f.getType() == float.class) {
+                    float v = f.getFloat(instance);
+                    float c = Float.isNaN(v) ? (float) r[0] : (float) Math.max(r[0], Math.min(r[1], v));
+                    if (c != v) { f.setFloat(instance, c); SeasonsMod.LOGGER.warn("mcseasons.json: {} = {} is out of range, using {}", f.getName(), v, c); }
+                } else if (f.getType().isEnum() && f.get(instance) == null) {
+                    f.set(instance, f.get(new SeasonsConfig()));
+                }
+            } catch (IllegalAccessException ignored) {
+            }
+        }
     }
 }
