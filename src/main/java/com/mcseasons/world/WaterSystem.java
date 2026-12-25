@@ -51,6 +51,13 @@ public final class WaterSystem {
             return;
         }
 
+        if (WaterSim.enabled()) {
+            // Finite water: rain, evaporation and flow are the water simulation's job; ice is still ours.
+            if (cold && cfg.ice && isSurfaceWater(level, pos)) tryFreeze(level, pos, biome.value(), r);
+            else WaterSim.visit(level, x, z, r);
+            droughtFarmland(level, pos, cfg, r);
+            return;
+        }
         if (!cold && s.is(Blocks.WATER) && Runoff.dry(level, pos, r)) return; // meltwater ponds soak away
         if (isSurfaceWater(level, pos)) {
             if (cold && cfg.ice) {
@@ -61,7 +68,11 @@ public final class WaterSystem {
             return;
         }
 
-        // Drought dries out farmland that isn't next to water.
+        droughtFarmland(level, pos, cfg, r);
+    }
+
+    /** Drought dries out farmland that isn't next to water. */
+    private static void droughtFarmland(ServerLevel level, BlockPos pos, SeasonsConfig cfg, RandomSource r) {
         if (cfg.waterEnabled() && SeasonClock.waterBalance < -0.5f && !level.isRaining()) {
             for (int dy = 0; dy <= 1; dy++) {
                 BlockPos p = pos.below(dy);

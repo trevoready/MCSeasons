@@ -40,8 +40,13 @@ public class SeasonsConfig {
     // --- Realism / destruction ---
     /** OFF: snow never breaks blocks. WEAK_BLOCKS: glass and placed leaves break. FULL_COLLAPSE: roofs fail by span and material. */
     public DestructionMode snowDestruction = DestructionMode.WEAK_BLOCKS;
-    /** OFF, NEAR_PLAYER (rivers/ponds around players), FULL_SIM (planned; currently behaves like NEAR_PLAYER). */
-    public WaterMode waterSimulation = WaterMode.NEAR_PLAYER;
+    /**
+     * OFF; NEAR_PLAYER (rivers rise and fall with the water balance, meltwater ponds); FULL_SIM
+     * (finite water: everything above sea level flows downhill, drains, evaporates and is refilled by rain).
+     */
+    public WaterMode waterSimulation = WaterMode.FULL_SIM;
+    /** Bumped when a default changes in a way old config files should pick up (files without it read as 0). */
+    public int configVersion = 0;
 
     // --- Feature toggles ---
     public boolean leaves = true;
@@ -98,6 +103,16 @@ public class SeasonsConfig {
     public int runoffParcelsPerTick = 48;
     /** How fast meltwater ponds soak away and evaporate (1 = normal). */
     public float runoffDryRate = 1.0f;
+    /** Finite water: how hard it rains (1 = an eighth of a block of water per day of rain, double in thunderstorms). */
+    public float rainRate = 1.0f;
+    /** Finite water: how fast open water evaporates in sun and heat (1 = about a block a week in summer). */
+    public float evaporationRate = 1.0f;
+    /** Finite water performance: water cells moved per tick. */
+    public int waterCellsPerTick = 512;
+    /** Finite water: cap on tracked water cells. */
+    public int maxWaterCells = 200000;
+    /** Finite water: allow vanilla's two-sources-make-a-third rule out in the open too (it always works under cover). */
+    public boolean outdoorInfiniteWater = false;
     /** Flood water and runoff wash away leaf piles (stranding them on the shore) and snow. */
     public boolean floodScour = true;
     /** How fast raised rivers and lakes drain downstream toward the sea; higher water drains faster (1 = normal). */
@@ -134,8 +149,10 @@ public class SeasonsConfig {
         } catch (Exception e) {
             SeasonsMod.LOGGER.error("Failed to read mcseasons.json, using defaults", e);
         }
-        if (instance.waterSimulation == WaterMode.FULL_SIM) {
-            SeasonsMod.LOGGER.warn("waterSimulation FULL_SIM is not implemented yet; running NEAR_PLAYER");
+        if (instance.configVersion < 2) {
+            // FULL_SIM used to be a placeholder; configs from then get the real thing.
+            if (instance.waterSimulation == WaterMode.NEAR_PLAYER) instance.waterSimulation = WaterMode.FULL_SIM;
+            instance.configVersion = 2;
         }
         save();
     }

@@ -84,6 +84,19 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 
 Storms of any season push players around in the open and can strip leaves off trees.
 
+**Water all year: finite water (`waterSimulation FULL_SIM`, the default)**
+- Water above sea level is a fixed amount that moves. It flows to wherever the water surface is lower, through any opening at its level: over a lip, through a doorway, off a cliff.
+  - Lakes with an outlet drain down to the outlet's height. Springs and waterfalls run dry.
+  - The water collects in the hollows below, and in the end reaches the sea. Oceans and sea-level rivers are an endless sink.
+- **Rain refills it.** Rain on open water adds to it directly. Rain on land runs off downhill into streams, ponds and lakes, so a valley fills from its whole catchment.
+  - Rock and roofs shed most of the rain, soil and sand soak most of it up, and ground that is already wet sheds more.
+  - Thunderstorms bring twice as much as ordinary rain.
+- **Sun dries it.** Open water evaporates: fastest in summer, in hot biomes and in wind, slowest in winter. Puddles soak into soil.
+- **Builds and machines are safe.** Water under cover or in the dark never evaporates or soaks away; it only leaves if it has somewhere to flow.
+- **Infinite water:** out in the open, and anywhere next to water the simulation is moving, two water sources no longer make a third. Water the simulation has never touched under cover (indoors, in machines) keeps vanilla's infinite-water rule. `outdoorInfiniteWater` brings the rule back everywhere.
+- Only whole blocks of water show; part-blocks are kept as data. A block appears when its column holds about 5/8 of a block and goes below 3/8.
+- `NEAR_PLAYER` is the older, lighter mode: rivers rise and fall with the water balance, and meltwater makes temporary ponds.
+
 **Wind visuals (client)**
 - Rain and snow slant with the wind: the top of each streak sits upwind, and the angle grows with wind strength.
 - Leaf particles fall like real leaves: most swing side to side like a pendulum, dropping fastest mid-swing and almost hanging at the ends; some tumble end over end. They ride the gusts, swirl in the calm behind walls, flicker as they turn over, skitter along the ground in gusts, and float on water. Each leaf takes the colour of the tree or pile it came from.
@@ -97,7 +110,12 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 |---|---|---|
 | `daysPerSeason` | 8 | In-game days per season (changing it keeps you at the same point in the year) |
 | `snowDestruction` | `WEAK_BLOCKS` | `OFF` = never breaks blocks · `WEAK_BLOCKS` = glass and placed leaves break at a full roof load · `FULL_COLLAPSE` = roofs fail based on material and distance to a wall or pillar, and collapses spread |
-| `waterSimulation` | `NEAR_PLAYER` | `OFF` · `NEAR_PLAYER` · `FULL_SIM` (planned, currently behaves like `NEAR_PLAYER`) |
+| `waterSimulation` | `FULL_SIM` | `OFF` = vanilla water · `NEAR_PLAYER` = rivers rise and fall with the weather, meltwater ponds · `FULL_SIM` = finite water that flows, drains, evaporates and is refilled by rain |
+| `rainRate` | 1.0 | Finite water: how much water rain brings (1 = an eighth of a block per day of rain, double in thunderstorms) |
+| `evaporationRate` | 1.0 | Finite water: how fast open water evaporates (1 = about a block a week in summer sun) |
+| `outdoorInfiniteWater` | false | Finite water: let two sources make a third outdoors too |
+| `waterCellsPerTick` | 512 | Finite water performance: how many water cells move per tick |
+| `maxWaterCells` | 200000 | Finite water: cap on tracked water cells |
 | `columnsPerChunkPerTick` | 0.3 | Performance: weather work per loaded chunk per tick. Higher means faster snow, melt and floods, and more CPU |
 | `roofCapacityLayers` | 8 | Layers a flat roof holds before breaking |
 | `slideDifferenceLayers` | 2 | How much taller a pile must be than its neighbour before it slides |
@@ -142,4 +160,5 @@ gradlew runClient    # dev client
 ## How it works
 Weather acts on every ticking chunk in the overworld, the same chunks vanilla random-ticks (`ServerLevelMixin` → `WorldSim`), a few random columns per chunk per tick. The cost scales with the loaded area and is set by `columnsPerChunkPerTick`.
 Every water change it makes is recorded in world data (`SeasonState.flooded` / `dried` / `runoff` / `streams`), so floods recede and droughts end cleanly. Snowmelt is traced downhill as parcels of water (`Runoff`), a capped number per tick. Where raised water drains to is searched once per area and cached for two minutes. Rot progress (`SeasonState.rot`) and buried avalanche debris (`SeasonState.rubble`) are saved with the world. Debris is kept as data, not blocks, until its snow melts. Wood rot is checked by the same column simulation (`WoodRot`). Structural checks (`Collapse`) only run where rot or an avalanche removed something, a couple per tick, and give up on structures over 2048 blocks.
+Finite water (`WaterSim`) keeps a volume per water cell in memory: one cell per column of a water body, keyed by the block it stands on. Cells only move while something changes (a queue of moving cells, `waterCellsPerTick` per tick). Water nobody has touched joins the simulation when the column sweep passes over it, or when a player breaks a block next to it. After a restart, volumes are rebuilt from the water blocks. Rain falling on land is traced downhill with the same parcels as snowmelt.
 Biome temperature is shifted by season (`BiomeMixin`), which makes vanilla snowfall and rain follow the seasons too.

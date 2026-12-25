@@ -84,6 +84,7 @@ public final class SeasonsCommand {
         say(c, "Flooded blocks " + st.flooded.size() + ", dried blocks " + st.dried.size());
         say(c, com.mcseasons.world.Runoff.stats(c.getSource().getLevel()));
         say(c, com.mcseasons.world.WoodRot.stats(c.getSource().getLevel()));
+        if (com.mcseasons.world.WaterSim.enabled()) say(c, com.mcseasons.world.WaterSim.stats());
         return 1;
     }
 

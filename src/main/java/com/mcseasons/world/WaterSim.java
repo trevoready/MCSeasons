@@ -1,0 +1,471 @@
+package com.mcseasons.world;
+
+import com.mcseasons.SeasonTags;
+import com.mcseasons.block.ModBlocks;
+import com.mcseasons.config.SeasonsConfig;
+import com.mcseasons.season.SeasonClock;
+import com.mcseasons.season.SeasonState;
+import com.mcseasons.weather.WeatherController;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+/**
+ * Finite surface water (waterSimulation = FULL_SIM).
+ *
+ * <p>Water above sea level is a fixed amount that moves. Every body of water is split into
+ * cells, one per column, each holding a volume (8 units = one block). A cell flows into each
+ * neighbour whose water surface is lower, through whatever opening there is at its level:
+ * over a lip, through a doorway, off a cliff. So lakes with an outlet drain, springs and
+ * waterfalls run dry, and the water collects in the hollows below and finally reaches the
+ * sea, which swallows anything that flows into it. Only whole blocks are shown (vanilla
+ * source blocks); partial amounts are kept as data, with a little hysteresis so surfaces
+ * don't flicker.</p>
+ *
+ * <p>Rain refills it: rain falling on open water adds to it directly, and rain falling on land
+ * runs off downhill (more off rock and roofs, less off soil and sand, less still when the
+ * ground is dry) as {@link Runoff} parcels that end up in streams, ponds and lakes. Open water
+ * evaporates in sun and heat and soaks into soil. Water under cover or in the dark never
+ * evaporates or soaks away, so builds and machines keep their water; it only leaves if it
+ * has somewhere to flow.</p>
+ *
+ * <p>Water the simulation hasn't touched is picked up as the column sweep passes over it.
+ * Volumes live in memory; after a restart they are rebuilt from the blocks.</p>
+ */
+public final class WaterSim {
+    private WaterSim() {}
+
+    private static final class Cell {
+        float v;
+        int shown;
+    }
+
+    /** Where a column of water stands: its lowest free block above the ground, or that it sits on the sea. */
+    private record Col(int base, boolean sea) {}
+
+    private static final Long2ObjectOpenHashMap<Cell> CELLS = new Long2ObjectOpenHashMap<>();
+    private static final LongLinkedOpenHashSet ACTIVE = new LongLinkedOpenHashSet();
+    /** Cells per x/z column, so "is this simulated water?" is a quick lookup. */
+    private static final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap COLUMNS = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+
+    private static long column(int x, int z) { return BlockPos.asLong(x, 0, z); }
+
+    private static void putCell(long key, Cell c) {
+        if (CELLS.put(key, c) == null) COLUMNS.addTo(column(BlockPos.getX(key), BlockPos.getZ(key)), 1);
+    }
+
+    private static void removeCell(long key) {
+        if (CELLS.remove(key) == null) return;
+        long col = column(BlockPos.getX(key), BlockPos.getZ(key));
+        if (COLUMNS.addTo(col, -1) <= 1) COLUMNS.remove(col);
+    }
+    private static final int MAX_STACK = 48;
+    /** A film this thin clings to the ground: it doesn't run on flat ground, it evaporates or soaks in. */
+    private static final float RETAINED = 1f;
+    private static double rained, evaporated, soaked, toSea;
+
+    public static boolean enabled() {
+        return SeasonsConfig.get().waterSimulation == SeasonsConfig.WaterMode.FULL_SIM;
+    }
+
+    public static void clear() {
+        CELLS.clear();
+        COLUMNS.clear();
+        ACTIVE.clear();
+    }
+
+    // ------------------------------------------------------------------ geometry
+
+    static boolean isSource(BlockState s) {
+        return s.is(Blocks.WATER) && s.getFluidState().isSource();
+    }
+
+    /** Space water can move into: air, flowing water, plants, snow layers, leaf piles. */
+    static boolean free(BlockState s) {
+        if (s.isAir() || s.is(Blocks.SNOW) || s.is(ModBlocks.LEAF_PILE)) return true;
+        if (s.is(Blocks.WATER)) return !s.getFluidState().isSource();
+        return s.getFluidState().isEmpty() && (s.canBeReplaced() || s.is(SeasonTags.SNOW_BURIES));
+    }
+
+    private static boolean solid(BlockState s) {
+        return !free(s) && !isSource(s);
+    }
+
+    /** Follows a column of water (or open space) down from y to what it stands on. Null if y is inside something solid. */
+    private static Col resolve(ServerLevel level, int x, int y, int z) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
+        if (solid(level.getBlockState(m))) return null;
+        int sea = level.getSeaLevel() - 1;
+        int min = level.getMinBuildHeight();
+        while (y > min) {
+            m.setY(y - 1);
+            BlockState s = level.getBlockState(m);
+            if (solid(s)) break;
+            if (y - 1 <= sea && isSource(s)) return new Col(y, true); // standing on the sea (or a sea-level river)
+            y--;
+        }
+        return new Col(y, false);
+    }
+
+    private static int stack(ServerLevel level, int x, int base, int z) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, base, z);
+        int n = 0;
+        while (n < MAX_STACK && isSource(level.getBlockState(m))) {
+            n++;
+            m.setY(base + n);
+        }
+        return n;
+    }
+
+    private static Cell cell(ServerLevel level, long key, boolean create) {
+        Cell c = CELLS.get(key);
+        if (c == null && create) {
+            if (CELLS.size() >= SeasonsConfig.get().maxWaterCells) return null;
+            c = new Cell();
+            c.shown = stack(level, BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
+            c.v = c.shown * 8f;
+            putCell(key, c);
+        }
+        return c;
+    }
+
+    /** Someone took or added water blocks behind our back (buckets, ice, vanilla): count them in. */
+    private static void reconcile(ServerLevel level, long key, Cell c) {
+        int actual = stack(level, BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
+        if (actual != c.shown) {
+            c.v = Math.max(0, c.v + (actual - c.shown) * 8f);
+            c.shown = actual;
+        }
+    }
+
+    private static void activate(long key) {
+        ACTIVE.add(key);
+    }
+
+    // ------------------------------------------------------------------ public API
+
+    /** Water arriving at a spot (runoff, rain, meltwater): joins the water there, or the sea. */
+    public static void addWater(ServerLevel level, int x, int y, int z, float units) {
+        if (units <= 0 || !level.hasChunk(x >> 4, z >> 4)) return;
+        Col col = resolve(level, x, y, z);
+        if (col == null) col = resolve(level, x, y + 1, z);
+        if (col == null) return;
+        if (col.sea()) {
+            toSea += units;
+            return;
+        }
+        long key = BlockPos.asLong(x, col.base(), z);
+        Cell c = cell(level, key, true);
+        if (c == null) { // full: it soaks in
+            WeatherController.addMeltwater(level.getServer(), (int) units);
+            return;
+        }
+        reconcile(level, key, c);
+        c.v += units;
+        activate(key);
+    }
+
+    /** A player broke or placed something: wake the water around it. */
+    public static void disturb(ServerLevel level, BlockPos pos) {
+        if (!enabled()) return;
+        for (Direction d : Direction.values()) {
+            BlockPos p = pos.relative(d);
+            if (!isSource(level.getBlockState(p))) continue;
+            Col col = resolve(level, p.getX(), p.getY(), p.getZ());
+            if (col == null || col.sea()) continue;
+            long key = BlockPos.asLong(p.getX(), col.base(), p.getZ());
+            if (cell(level, key, true) != null) activate(key);
+        }
+    }
+
+    // ------------------------------------------------------------------ column sweep: rain, sun, soil
+
+    /**
+     * Called for each column the weather sweep visits (about every 40 seconds per column at
+     * default settings): rain falls, open water evaporates and soaks in, and water we haven't
+     * met yet joins the simulation.
+     */
+    public static void visit(ServerLevel level, int x, int z, RandomSource r) {
+        SeasonsConfig cfg = SeasonsConfig.get();
+        int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+        BlockPos top = new BlockPos(x, topY, z);
+        BlockState s = level.getBlockState(top);
+        float rate = cfg.columnsPerChunkPerTick > 0 ? cfg.columnsPerChunkPerTick : 0.3f;
+        float days = 256f / rate / 24000f; // time since this column was last visited, on average
+        boolean raining = level.isRainingAt(top.above());
+        float rain = raining ? (level.isThundering() ? 2f : 1f) * cfg.rainRate * days : 0f;
+
+        if (isSource(s)) {
+            if (topY <= level.getSeaLevel() - 1) return; // the sea looks after itself
+            if (SeasonState.get(level.getServer()).streams.contains(top.asLong())) return; // runoff streams have their own life
+            Col col = resolve(level, x, topY, z);
+            if (col == null || col.sea()) return;
+            long key = BlockPos.asLong(x, col.base(), z);
+            Cell c = cell(level, key, true);
+            if (c == null) return;
+            reconcile(level, key, c);
+            if (rain > 0) {
+                c.v += rain;
+                rained += rain;
+            } else if (exposed(level, top.above())) {
+                float e = Math.min(c.v, evaporation(level, top) * days);
+                c.v -= e;
+                evaporated += e;
+            }
+            activate(key);
+            return;
+        }
+
+        // Dry land (or a thin film of water we're tracking on it).
+        long filmKey = BlockPos.asLong(x, topY + 1, z);
+        Cell film = CELLS.get(filmKey);
+        if (film != null && film.shown == 0 && exposed(level, top.above())) {
+            float loss = (soaks(s) ? 4f : 1f) * days + (rain > 0 ? 0 : evaporation(level, top) * days);
+            film.v -= loss;
+            soaked += Math.min(loss, film.v + loss);
+            if (film.v <= 0.05f) removeCell(filmKey);
+            else activate(filmKey);
+        }
+        if (rain > 0 && r.nextFloat() < 0.2f) {
+            // Rain on land runs off downhill; the rest soaks in. Saturated ground sheds more.
+            float wet = Mth.clamp((SeasonClock.waterBalance + 1f) / 2f, 0f, 1f);
+            float runoff = rain * 5f * runoffCoefficient(s) * (0.4f + 0.6f * wet);
+            if (runoff > 0.05f) Runoff.addRain(level, x, z, runoff);
+        }
+    }
+
+    /** Open to the sky and daylight. Covered or dark water keeps (no evaporation, no soaking away). */
+    private static boolean exposed(ServerLevel level, BlockPos above) {
+        return level.canSeeSky(above) && level.getBrightness(LightLayer.SKY, above) >= 12;
+    }
+
+    /** Units a day a sunny open surface loses. */
+    private static float evaporation(ServerLevel level, BlockPos pos) {
+        float season = switch (SeasonClock.season()) {
+            case SPRING -> 0.5f;
+            case SUMMER -> 1.2f;
+            case AUTUMN -> 0.4f;
+            case WINTER -> 0.1f;
+        };
+        float t = level.getBiome(pos).value().getBaseTemperature();
+        float climate = t >= 1f ? 1.5f : t < 0.3f ? 0.5f : 1f;
+        float wind = 1f + SeasonClock.windStrength() * 0.5f;
+        float soil = soaks(level.getBlockState(pos.below())) ? 1.3f : 1f; // seeps into the bed too
+        return season * climate * wind * soil * SeasonsConfig.get().evaporationRate;
+    }
+
+    private static boolean soaks(BlockState s) {
+        return s.is(BlockTags.DIRT) || s.is(BlockTags.SAND) || s.is(Blocks.GRAVEL) || s.is(Blocks.FARMLAND);
+    }
+
+    /** Share of the rain that runs off instead of soaking in. */
+    private static float runoffCoefficient(BlockState s) {
+        if (s.is(BlockTags.SAND)) return 0.15f;
+        if (s.is(Blocks.GRAVEL)) return 0.25f;
+        if (s.is(BlockTags.DIRT) || s.is(Blocks.FARMLAND) || s.is(Blocks.MUD)) return 0.35f;
+        if (SnowColumn.isSnow(s)) return 0.2f;
+        return 0.85f; // rock, roofs, paths: it all runs off
+    }
+
+    // ------------------------------------------------------------------ flow
+
+    /** Once per tick: moves water in a budget of active cells. */
+    public static void tick(ServerLevel level) {
+        if (!enabled() || ACTIVE.isEmpty()) return;
+        int budget = SeasonsConfig.get().waterCellsPerTick;
+        while (budget-- > 0 && !ACTIVE.isEmpty()) step(level, ACTIVE.removeFirstLong());
+    }
+
+    private static final Direction[] DIRS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+
+    private static void step(ServerLevel level, long key) {
+        Cell c = CELLS.get(key);
+        if (c == null) return;
+        int x = BlockPos.getX(key), base = BlockPos.getY(key), z = BlockPos.getZ(key);
+        if (!level.hasChunk(x >> 4, z >> 4)) return;
+
+        Col col = resolve(level, x, base, z);
+        if (col == null) { // built over or filled in: whatever blocks are left stay as they are
+            removeCell(key);
+            return;
+        }
+        if (col.base() != base || col.sea()) {
+            // The ground under it went (dug out), or it now stands on the sea: it drops down.
+            clearShown(level, x, base, z, c);
+            removeCell(key);
+            if (col.sea()) toSea += c.v;
+            else addWater(level, x, col.base(), z, c.v);
+            return;
+        }
+        reconcile(level, key, c);
+        if (c.v <= 0.02f && c.shown == 0) {
+            removeCell(key);
+            return;
+        }
+
+        float surface = base * 8f + c.v;
+        int topWater = Math.max(base, (int) Math.ceil(surface / 8f) - 1);
+        float[] q = new float[4];
+        long[] nkeys = new long[4];
+        boolean[] sea = new boolean[4];
+        float total = 0;
+        var streams = SeasonState.get(level.getServer()).streams;
+        int start = level.random.nextInt(4);
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < 4; i++) {
+            int d = (start + i) & 3;
+            int nx = x + DIRS[d].getStepX(), nz = z + DIRS[d].getStepZ();
+            if (!level.hasChunk(nx >> 4, nz >> 4)) continue;
+            // The highest opening in the neighbour at the heights our water stands at.
+            int open = Integer.MIN_VALUE;
+            for (int y = topWater; y >= base; y--) {
+                if (!solid(level.getBlockState(m.set(nx, y, nz)))) {
+                    open = y;
+                    break;
+                }
+            }
+            if (open == Integer.MIN_VALUE) continue; // a wall
+            Col nc = resolve(level, nx, open, nz);
+            if (nc == null) continue;
+            float nSurface, nv;
+            if (nc.sea()) {
+                nv = 0;
+                nSurface = nc.base() * 8f;
+                sea[d] = true;
+            } else {
+                long nk = BlockPos.asLong(nx, nc.base(), nz);
+                if (streams.contains(nk)) continue; // a runoff stream: it runs itself
+                Cell n = CELLS.get(nk);
+                nv = n != null ? n.v : stack(level, nx, nc.base(), nz) * 8f;
+                nSurface = nc.base() * 8f + nv;
+                nkeys[d] = nk;
+            }
+            float diff = surface - nSurface;
+            // Water joins water readily; spreading onto dry ground needs a bit of a head.
+            float needed = nv > 0.02f || sea[d] ? 0.25f : 2f;
+            if (diff < needed) continue;
+            // Each side can take up to a fifth of the difference (it settles in a few steps without sloshing).
+            q[d] = Math.min(diff / 5f, 8f);
+            total += q[d];
+        }
+
+        float available = c.v - RETAINED;
+        if (total > 0 && available > 0) {
+            float scale = total > available ? available / total : 1f;
+            for (int d = 0; d < 4; d++) {
+                if (q[d] <= 0) continue;
+                float amt = q[d] * scale;
+                if (sea[d]) {
+                    toSea += amt;
+                    continue;
+                }
+                Cell n = cell(level, nkeys[d], true);
+                if (n == null) {
+                    soaked += amt;
+                } else {
+                    reconcile(level, nkeys[d], n);
+                    n.v += amt;
+                    activate(nkeys[d]);
+                }
+            }
+            c.v -= total * scale;
+        } else {
+            total = 0;
+        }
+        display(level, x, base, z, c);
+        if (c.v <= 0.02f && c.shown == 0) {
+            removeCell(key);
+        } else if (total > 0) {
+            activate(key); // still moving: back in the queue
+        }
+    }
+
+    /** Blocks to show for a volume, with hysteresis: a block appears at 5/8 full and goes below 3/8. */
+    private static int wanted(Cell c) {
+        int want = c.shown;
+        while (want < MAX_STACK && c.v >= want * 8f + 5f) want++;
+        while (want > 0 && c.v < (want - 1) * 8f + 3f) want--;
+        return want;
+    }
+
+    private static void display(ServerLevel level, int x, int base, int z, Cell c) {
+        int want = wanted(c);
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int i = c.shown; i < want; i++) {
+            m.set(x, base + i, z);
+            BlockState s = level.getBlockState(m);
+            if (!free(s)) {
+                want = i; // something in the way: the rest stays as pressure and flows sideways
+                break;
+            }
+            if (s.is(ModBlocks.LEAF_PILE)) Runoff.washLeaves(level, m.immutable(), level.random);
+            else if (!s.isAir() && !s.is(Blocks.WATER) && !s.is(Blocks.SNOW)) level.destroyBlock(m, true); // plants wash out
+            level.setBlock(m, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        for (int i = c.shown - 1; i >= want; i--) {
+            m.set(x, base + i, z);
+            if (isSource(level.getBlockState(m))) level.setBlock(m, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        c.shown = want;
+    }
+
+    private static void clearShown(ServerLevel level, int x, int base, int z, Cell c) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int i = c.shown - 1; i >= 0; i--) {
+            m.set(x, base + i, z);
+            if (isSource(level.getBlockState(m))) level.setBlock(m, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        c.shown = 0;
+    }
+
+    // ------------------------------------------------------------------ vanilla's infinite water
+
+    /**
+     * Simulated water is finite: two sources don't make a third out in the open, or anywhere
+     * next to water the simulation is moving (or it would pump water out of caves and from under
+     * overhangs forever). Water the simulation has never touched under cover (indoors, in
+     * machines) keeps vanilla's rule.
+     */
+    public static boolean blocksInfiniteSource(ServerLevel level, BlockPos pos) {
+        if (!enabled() || SeasonsConfig.get().outdoorInfiniteWater || pos.getY() < level.getSeaLevel()) return false;
+        if (!COLUMNS.isEmpty()) {
+            if (COLUMNS.containsKey(column(pos.getX(), pos.getZ()))) return true;
+            for (Direction d : DIRS) {
+                if (COLUMNS.containsKey(column(pos.getX() + d.getStepX(), pos.getZ() + d.getStepZ()))) return true;
+            }
+        }
+        return open(level, pos);
+    }
+
+    /**
+     * Nothing but water and air between here and the sky. (Not canSeeSky: water dims skylight
+     * by one, so that would call every water block covered.)
+     */
+    static boolean open(ServerLevel level, BlockPos pos) {
+        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
+        if (top - pos.getY() > 40) return false;
+        BlockPos.MutableBlockPos m = pos.mutable();
+        for (int y = pos.getY() + 1; y < top; y++) {
+            BlockState s = level.getBlockState(m.setY(y));
+            if (!s.isAir() && !s.is(Blocks.WATER)) return false;
+        }
+        return true;
+    }
+
+    public static String stats() {
+        float total = 0;
+        for (Cell c : CELLS.values()) total += c.v;
+        return String.format("Water sim: %d cells (%d moving), %.0f blocks of water; rain added %.0f, evaporated %.0f, soaked in %.0f, reached the sea %.0f (blocks)",
+                CELLS.size(), ACTIVE.size(), total / 8, rained / 8, evaporated / 8, soaked / 8, toSea / 8);
+    }
+}

@@ -52,6 +52,7 @@ public final class WorldSim {
         PlayerClimate.tick(level);
         WindTransport.resetBudget();
         SnowReactor.runInternal(() -> Runoff.tick(level));
+        SnowReactor.runInternal(() -> WaterSim.tick(level));
     }
 
     /** Runs a burst of column updates around a point: fast-forwards weather effects for testing. */

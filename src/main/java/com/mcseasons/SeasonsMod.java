@@ -36,12 +36,16 @@ public class SeasonsMod implements ModInitializer {
             WeatherController.tick(server);
             WorldSim.tick(server);
         });
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, be) -> {
+            if (level instanceof net.minecraft.server.level.ServerLevel sl) com.mcseasons.world.WaterSim.disturb(sl, pos);
+        });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
                 sender.sendPacket(WeatherController.payload()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             AvalancheManager.clear();
             com.mcseasons.world.Runoff.clear();
             com.mcseasons.world.Collapse.clear();
+            com.mcseasons.world.WaterSim.clear();
             StructureLoad.clear();
             com.mcseasons.world.SnowReactor.clear();
             PlayerClimate.clear();

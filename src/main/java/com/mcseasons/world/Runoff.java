@@ -111,6 +111,12 @@ public final class Runoff {
         QUEUE.add(new Parcel(x, z, vol));
     }
 
+    /** Rain that ran off the land here (finite water mode): it heads downhill like meltwater. */
+    public static void addRain(ServerLevel level, int x, int z, float units) {
+        if (QUEUE.size() >= QUEUE_LIMIT) return; // soaks in
+        QUEUE.add(new Parcel(x, z, units));
+    }
+
     /** Once per server tick. */
     public static void tick(ServerLevel level) {
         SURFACE.clear();
@@ -367,6 +373,10 @@ public final class Runoff {
     /** The water has nowhere lower to go: it pools here, a block of water per 8 units. */
     private static void pool(ServerLevel level, int x, int h, int z, float vol) {
         if (h == Integer.MIN_VALUE) return;
+        if (WaterSim.enabled()) { // finite water: it joins the pond, lake or river here and moves on from there
+            WaterSim.addWater(level, x, h, z, vol);
+            return;
+        }
         long key = BlockPos.asLong(x >> 3, 0, z >> 3);
         float acc = POOL.addTo(key, vol) + vol;
         while (acc >= UNITS_PER_BLOCK) {

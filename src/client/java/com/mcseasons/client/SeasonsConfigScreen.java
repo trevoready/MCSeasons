@@ -117,9 +117,20 @@ public final class SeasonsConfigScreen {
         // --- Water ---
         ConfigCategory water = b.getOrCreateCategory(t("Water"));
         water.addEntry(e.startEnumSelector(t("Water simulation"), WaterMode.class, c.waterSimulation).setDefaultValue(d.waterSimulation)
-                .setTooltip(t("OFF, or NEAR_PLAYER: rivers and ponds in loaded chunks rise and fall."),
-                        t("FULL_SIM is planned and currently behaves like NEAR_PLAYER."))
+                .setTooltip(t("FULL_SIM: finite water. Everything above sea level flows downhill, drains, evaporates and is refilled by rain."),
+                        t("NEAR_PLAYER: rivers rise and fall with the weather; meltwater ponds. OFF: vanilla water."))
                 .setSaveConsumer(v -> c.waterSimulation = v).build());
+        water.addEntry(e.startFloatField(t("Rain amount"), c.rainRate).setDefaultValue(d.rainRate).setMin(0).setMax(20)
+                .setTooltip(t("Finite water: how much water rain brings (1 = an eighth of a block a day, double in thunderstorms)."))
+                .setSaveConsumer(v -> c.rainRate = v).build());
+        water.addEntry(e.startFloatField(t("Evaporation"), c.evaporationRate).setDefaultValue(d.evaporationRate).setMin(0).setMax(20)
+                .setTooltip(t("Finite water: how fast open water dries up in sun and heat. Covered or dark water never evaporates."))
+                .setSaveConsumer(v -> c.evaporationRate = v).build());
+        water.addEntry(bool(e, "Infinite water outdoors", c.outdoorInfiniteWater, d.outdoorInfiniteWater,
+                "Finite water: let two sources make a third out in the open too. Under cover it always works.", v -> c.outdoorInfiniteWater = v));
+        water.addEntry(e.startIntField(t("Water cells per tick"), c.waterCellsPerTick).setDefaultValue(d.waterCellsPerTick).setMin(0).setMax(100000)
+                .setTooltip(t("Performance: how much water moves each tick."))
+                .setSaveConsumer(v -> c.waterCellsPerTick = v).build());
         water.addEntry(e.startIntSlider(t("Max river rise"), c.maxRiverRise, 0, 2).setDefaultValue(d.maxRiverRise)
                 .setSaveConsumer(v -> c.maxRiverRise = v).build());
         water.addEntry(e.startIntSlider(t("Max river drop"), c.maxRiverDrop, 0, 2).setDefaultValue(d.maxRiverDrop)

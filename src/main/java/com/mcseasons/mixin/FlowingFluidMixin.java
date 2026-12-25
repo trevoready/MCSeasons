@@ -20,7 +20,7 @@ public abstract class FlowingFluidMixin {
     @Redirect(method = "getNewLiquid", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/material/FlowingFluid;canConvertToSource(Lnet/minecraft/world/level/Level;)Z"))
     private boolean mcseasons$noMeltSprings(FlowingFluid fluid, Level level, Level levelArg, BlockPos pos, BlockState state) {
-        if (level instanceof ServerLevel sl && Runoff.nearTracked(sl, pos)) return false;
+        if (level instanceof ServerLevel sl && (Runoff.nearTracked(sl, pos) || com.mcseasons.world.WaterSim.blocksInfiniteSource(sl, pos))) return false;
         return ((FlowingFluidInvoker) fluid).mcseasons$canConvertToSource(level);
     }
 }
