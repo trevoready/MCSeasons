@@ -94,8 +94,21 @@ public final class ClientColors {
         int k = s.ordinal() * 100000;
         if (s == Season.AUTUMN) k += (int) (SeasonClock.leafTurnLine() / 8);
         if (s == Season.SPRING) k += (int) (Mth.clamp(SeasonClock.seasonProgress() / 0.25, 0, 1) * 8);
-        k += (int) (grassDryness() * 8) * 1000;
+        k += dryStep() * 1000;
         return k;
+    }
+
+    private static int lastDryStep = -1;
+
+    /**
+     * Grass dryness in eighths, with hysteresis: the water balance drifts up and down, and
+     * without this the step would flip back and forth across a boundary and rebuild chunks
+     * over and over.
+     */
+    private static int dryStep() {
+        float raw = grassDryness() * 8;
+        if (lastDryStep < 0 || raw < lastDryStep - 0.3f || raw > lastDryStep + 1.3f) lastDryStep = (int) raw;
+        return lastDryStep;
     }
 
     private static int hash(int x, int z) {

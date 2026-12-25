@@ -86,7 +86,8 @@ public class SeasonsClient implements ClientModInitializer {
             boolean first = lastColorKey == Integer.MIN_VALUE;
             lastColorKey = key;
             lastReload = now;
-            if (!first && ClientColors.enabled()) mc.levelRenderer.allChanged();
+            if (!first && ClientColors.enabled()) ColorRefresh.start(mc);
         }
+        ColorRefresh.tick(mc);
     }
 }
