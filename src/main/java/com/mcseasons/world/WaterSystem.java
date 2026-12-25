@@ -43,7 +43,7 @@ public final class WaterSystem {
         boolean cold = biome.value().coldEnoughToSnow(pos.above());
 
         if (s.is(Blocks.ICE) || s.is(ModBlocks.THIN_ICE)) {
-            if (!cold && s.is(Blocks.ICE)) {
+            if (!cold && s.is(Blocks.ICE) && SeasonClock.meltFactor(pos.getY()) > 0) { // lakes thaw from the valleys up
                 float chance = SunUtil.isSunlit(level, pos.above()) ? 0.3f : 0.06f;
                 if (r.nextFloat() < chance) level.setBlockAndUpdate(pos, ModBlocks.THIN_ICE.defaultBlockState()
                         .setValue(com.mcseasons.block.ThinIceBlock.AGE, 3));

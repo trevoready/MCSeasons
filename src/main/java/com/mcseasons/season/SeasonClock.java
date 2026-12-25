@@ -51,26 +51,54 @@ public final class SeasonClock {
         return (float) (a + (b - a) * t);
     }
 
-    // ---- Leaf timeline: colder (higher) trees turn first, the colour line rolls downhill ----
-    public static final int LEAF_TOP_Y = 230;
-    public static final int LEAF_BOTTOM_Y = 40;
-    public static final int LEAF_BAND = 20;
+    // ---- Altitude timelines: autumn comes down the mountain, spring climbs up it ----
+    /** Treeline-ish top and valley-floor bottom of the colour sweep (where trees actually grow). */
+    public static final int LEAF_TOP_Y = 170;
+    public static final int LEAF_BOTTOM_Y = 55;
+    public static final int LEAF_BAND = 16;
 
-    /** Height above which leaves have turned. Falls from LEAF_TOP_Y to LEAF_BOTTOM_Y over the first ~60% of autumn. */
+    /**
+     * Autumn: height above which leaves have turned. Starts at the treeline and rolls down to the
+     * valley floors over the first 70% of autumn, so hilltops blaze while valleys are still green.
+     * Spring: height below which trees have leafed out again, climbing from the valleys to the
+     * treeline over the first 60% of spring. Elsewhere: off the scale.
+     */
     public static double leafTurnLine() {
         double p = seasonProgress();
-        return LEAF_TOP_Y - Math.min(1.0, p / 0.6) * (LEAF_TOP_Y - LEAF_BOTTOM_Y + LEAF_BAND);
+        int span = LEAF_TOP_Y - LEAF_BOTTOM_Y + LEAF_BAND;
+        return switch (season()) {
+            case AUTUMN -> LEAF_TOP_Y - smoothstep(0, 0.7, p) * span;
+            case SPRING -> LEAF_BOTTOM_Y - LEAF_BAND + smoothstep(0, 0.6, p) * span;
+            default -> 0;
+        };
     }
 
     /** 0 = summer green, 1 = fully turned, for deciduous leaves at height y. */
     public static float leafTurn(int y) {
-        double p = seasonProgress();
         return switch (season()) {
             case AUTUMN -> (float) Math.max(0, Math.min(1, (y - leafTurnLine()) / LEAF_BAND + 0.5));
             case WINTER -> 1f;
-            case SPRING -> (float) Math.max(0, Math.min(1, 1.0 - p / 0.25));
+            // Green-up runs the other way: valleys first, the hills last.
+            case SPRING -> (float) Math.max(0, Math.min(1, (y - leafTurnLine()) / LEAF_BAND + 0.5));
             case SUMMER -> 0f;
         };
+    }
+
+    /**
+     * Spring snowline: snow below this height melts, above it the mountain is still in winter.
+     * It climbs from the valleys at the start of spring to the high peaks by three quarters of
+     * the way through. No limit in the other seasons (the biome temperature decides).
+     */
+    public static double meltLine() {
+        if (season() != Season.SPRING) return Double.MAX_VALUE;
+        return 56 + smoothstep(0, 0.75, seasonProgress()) * 214;
+    }
+
+    /** How fast snow at height y melts relative to the valleys: slows in the band just under the snowline, 0 above it. */
+    public static float meltFactor(int y) {
+        double line = meltLine();
+        if (line == Double.MAX_VALUE) return 1f;
+        return (float) Math.max(0, Math.min(1, (line - y) / 24.0));
     }
 
     /**

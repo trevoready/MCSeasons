@@ -31,6 +31,9 @@ public final class SnowSystem {
         BlockPos at = new BlockPos(x, c.surfaceBlockY() + (c.depth() > 0 ? 1 : 0), z);
         Biome biome = level.getBiome(at).value();
         boolean cold = biome.coldEnoughToSnow(at);
+        // In spring the thaw climbs the mountain: above the snowline it's still winter.
+        float altitudeMelt = SeasonClock.meltFactor(at.getY());
+        boolean frozen = cold || altitudeMelt <= 0;
         boolean torchy = level.getBrightness(LightLayer.BLOCK, at) >= cfg.torchMeltLight
                 || level.getBrightness(LightLayer.BLOCK, new BlockPos(x, c.surfaceBlockY(), z)) >= cfg.torchMeltLight;
         float wind = SeasonClock.windStrength();
@@ -42,16 +45,17 @@ public final class SnowSystem {
             return;
         }
         if (c.depth() == 0) Rubble.emerge(level, x, z); // avalanche debris left behind as the snow melted
-        if (r.nextInt(3) == 0) Icicles.columnTick(level, c, r, cold); // icicles under this ledge grow or melt
+        if (r.nextInt(3) == 0) Icicles.columnTick(level, c, r, frozen); // icicles under this ledge grow or melt
         if (c.depth() > 0) {
             if (torchy && r.nextFloat() < 0.5f) {
                 melt(level, c, 1, r);
                 return;
             }
-            if (!cold) {
+            if (!frozen) {
                 boolean sun = SunUtil.isSunlit(level, at);
                 float chance = sun ? 0.6f : (level.isDay() ? 0.04f : 0.012f);
                 if (level.isRaining()) chance += 0.15f;
+                chance *= altitudeMelt; // slower just under the snowline
                 if (r.nextFloat() < chance) melt(level, c, sun && r.nextInt(3) == 0 ? 2 : 1, r);
                 return;
             }

@@ -92,8 +92,7 @@ public final class ClientColors {
     public static int colorKey() {
         Season s = SeasonClock.season();
         int k = s.ordinal() * 100000;
-        if (s == Season.AUTUMN) k += (int) (SeasonClock.leafTurnLine() / 8);
-        if (s == Season.SPRING) k += (int) (Mth.clamp(SeasonClock.seasonProgress() / 0.25, 0, 1) * 8);
+        if (s == Season.AUTUMN || s == Season.SPRING) k += (int) (SeasonClock.leafTurnLine() / 8);
         k += dryStep() * 1000;
         return k;
     }

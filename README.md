@@ -6,7 +6,7 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 ## What each season does
 
 **Autumn**
-- Leaves change colour at mountain tops first; the colour line moves downhill through the season (client tint, no textures needed). Each tree turns a few days apart from its neighbours, passing through yellow-green first.
+- Leaves change colour from the top down, as in real life. The treeline (around y 170) turns first, and the colour line rolls down to the valley floors over the first 70% of autumn, so hilltops blaze while the valleys are still green. Colour is a client tint, so no textures are needed. Each tree turns a few days apart from its neighbours, passing through yellow-green first.
 - Every species behaves differently: birch and acacia go gold, oak orange, dark oak deep red, vines crimson. Spruce and azalea stay green, jungle and mangrove shed only a trickle all year, and cherry trees drop pink petals in early spring.
 - Trees shed once their leaves have turned, so the high trees go bare first, and the last ones let go late in autumn.
 - The wind is gusty: gust fronts roll across the land downwind, so trees shed in waves and leaf piles lift in bursts. Wind is weaker near the ground.
@@ -49,6 +49,8 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - **Icicles** grow under snowy ledges and eaves when meltwater drips off the edge and refreezes: low winter sun on the snow, or a lit (heated) building, while the air is below freezing. They form only on outside edges, never on ceilings, grow up to `icicleMaxLength` blocks and use up snow from the ledge as they grow. In a thaw, or near torches, they drip away, and big ones can snap off. Breaking the ledge, shooting an icicle or brushing past it knocks it down; falling icicles hurt whatever is below and shatter on landing.
 
 **Spring**
+- **The thaw climbs the mountains.** Snow melts in the valleys first. A spring snowline rises from the valley floors to the high peaks by three quarters of the way through spring. Above it, snow and lake ice stay frozen and icicles keep growing; just below it, melting is slow.
+- Trees leaf out the same way: valleys go green first and the green climbs to the treeline over the first 60% of spring.
 - Snow in direct sunlight melts quickly. The game casts a ray toward the sun, so snow in shade lasts much longer.
 - Roofs and ledges drip as their snow melts: off the underside of overhangs and over the lip of every edge (client particles).
 - **Snowmelt runoff.** Every melted layer of snow becomes meltwater (`meltwaterPerLayer`, default half a layer's worth, because snow is mostly air) that runs downhill along the ground, under the snowpack, off roofs and down mountainsides:

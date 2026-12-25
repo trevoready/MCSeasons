@@ -43,7 +43,8 @@ public final class MeltDrips {
             BlockPos snow = support.above();
 
             float rate;
-            if (!level.getBiome(snow).value().coldEnoughToSnow(snow)) rate = 0.6f;          // thaw
+            if (!level.getBiome(snow).value().coldEnoughToSnow(snow)
+                    && com.mcseasons.season.SeasonClock.meltFactor(snow.getY()) > 0) rate = 0.6f;  // thaw (below the spring snowline)
             else if (level.getBrightness(LightLayer.BLOCK, support.below()) >= torch - 3) rate = 0.3f; // heated house
             else if (sunny && level.canSeeSky(snow)) rate = 0.08f;                            // sun on a frosty day
             else continue;
