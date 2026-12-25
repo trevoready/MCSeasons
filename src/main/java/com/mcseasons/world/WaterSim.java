@@ -285,9 +285,27 @@ public final class WaterSim {
 
     /** Once per tick: moves water in a budget of active cells. */
     public static void tick(ServerLevel level) {
-        if (!enabled() || ACTIVE.isEmpty()) return;
+        if (!enabled()) return;
+        if (level.getGameTime() % 200 == 0) forgetUnloaded(level);
+        if (ACTIVE.isEmpty()) return;
         int budget = SeasonsConfig.get().waterCellsPerTick;
         while (budget-- > 0 && !ACTIVE.isEmpty()) step(level, ACTIVE.removeFirstLong());
+    }
+
+    /**
+     * Cells in chunks that have unloaded are dropped: their blocks are saved with the chunk and
+     * the volume is read back from them when the water is next touched. Without this they pile up.
+     */
+    private static void forgetUnloaded(ServerLevel level) {
+        var it = CELLS.long2ObjectEntrySet().fastIterator();
+        while (it.hasNext()) {
+            long key = it.next().getLongKey();
+            if (level.hasChunk(BlockPos.getX(key) >> 4, BlockPos.getZ(key) >> 4)) continue;
+            it.remove();
+            ACTIVE.remove(key);
+            long col = column(BlockPos.getX(key), BlockPos.getZ(key));
+            if (COLUMNS.addTo(col, -1) <= 1) COLUMNS.remove(col);
+        }
     }
 
     private static final Direction[] DIRS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
@@ -366,23 +384,24 @@ public final class WaterSim {
         float available = c.v - RETAINED;
         if (total > 0 && available > 0) {
             float scale = total > available ? available / total : 1f;
+            float moved = 0;
             for (int d = 0; d < 4; d++) {
                 if (q[d] <= 0) continue;
                 float amt = q[d] * scale;
                 if (sea[d]) {
                     toSea += amt;
+                    moved += amt;
                     continue;
                 }
                 Cell n = cell(level, nkeys[d], true);
-                if (n == null) {
-                    soaked += amt;
-                } else {
-                    reconcile(level, nkeys[d], n);
-                    n.v += amt;
-                    activate(nkeys[d]);
-                }
+                if (n == null) continue; // the cell cap is full: that way is shut for now, the water stays
+                reconcile(level, nkeys[d], n);
+                n.v += amt;
+                moved += amt;
+                activate(nkeys[d]);
             }
-            c.v -= total * scale;
+            c.v -= moved;
+            total = moved;
         } else {
             total = 0;
         }
