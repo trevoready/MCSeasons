@@ -6,6 +6,8 @@ import com.mcseasons.config.SeasonsConfig;
 import com.mcseasons.season.SeasonClock;
 import com.mcseasons.season.SeasonState;
 import com.mcseasons.weather.WeatherController;
+import com.microparts.MicroBlocks;
+import com.microparts.MicroPart;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import net.minecraft.core.BlockPos;
@@ -66,30 +68,44 @@ public final class WaterSim {
     }
 
     /**
-     * Shallow water we show as a flowing block (a cell holding less than shows as a full block):
-     * vanilla mustn't spread or dry it while we hold it.
+     * The layer of water on top of each cell's whole blocks (less than a block's worth, drawn at
+     * its real height in sixteenths with Microparts): where it is, per cell.
      */
-    private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet FILMS = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-    /** Units a cell needs before it shows as shallow water (an eighth of a block). */
-    private static final float FILM_SHOW = 1f;
+    private static final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap TOPS = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
+    /** The blocks holding those layers. */
+    private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet HELD = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+    private static final long NONE = Long.MIN_VALUE;
 
+    static { TOPS.defaultReturnValue(NONE); }
+
+    /** True where a cell's top layer of water is shown (runoff leaves it alone). */
     public static boolean holdsFilm(BlockPos pos) {
-        return !FILMS.isEmpty() && FILMS.contains(pos.asLong());
+        return !HELD.isEmpty() && HELD.contains(pos.asLong());
     }
 
-    /** Takes away the shallow water shown for a cell, if any. */
+    /** Takes away the top layer shown for a cell, if any. */
     private static void clearFilm(ServerLevel level, long key) {
-        if (FILMS.isEmpty() || !FILMS.remove(key)) return;
-        BlockPos pos = BlockPos.of(key);
-        if (!level.isLoaded(pos)) return; // vanilla dries it when the chunk is back (its tick is still pending)
+        long at = TOPS.remove(key);
+        if (at == NONE) return;
+        HELD.remove(at);
+        BlockPos pos = BlockPos.of(at);
+        if (!level.isLoaded(pos)) return; // its own timer removes it when the chunk is back
         BlockState s = level.getBlockState(pos);
-        if (s.is(Blocks.WATER) && !s.getFluidState().isSource()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        if (MicroBlocks.is(s) && s.canBeReplaced() || s.is(Blocks.WATER) && !s.getFluidState().isSource()) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }
     }
 
-    /** Removes a cell and the shallow water shown for it. */
+    /** Removes a cell and the top layer shown for it. */
     private static void dropCell(ServerLevel level, long key) {
         clearFilm(level, key);
         removeCell(key);
+    }
+
+    /** Forgets a cell's top layer without touching the block (its timer will clear it). */
+    private static void forgetFilm(long key) {
+        long at = TOPS.remove(key);
+        if (at != NONE) HELD.remove(at);
     }
 
     private static void removeCell(long key) {
@@ -110,7 +126,8 @@ public final class WaterSim {
 
     public static void clear() {
         CELLS.clear();
-        FILMS.clear();
+        TOPS.clear();
+        HELD.clear();
         COLUMNS.clear();
         ACTIVE.clear();
     }
@@ -164,10 +181,19 @@ public final class WaterSim {
             if (CELLS.size() >= SeasonsConfig.get().maxWaterCells) return null;
             c = new Cell();
             c.shown = stack(level, BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
-            c.v = c.shown * 8f;
+            c.v = c.shown * 8f + topLayer(level, BlockPos.getX(key), BlockPos.getY(key) + c.shown, BlockPos.getZ(key));
             putCell(key, c);
         }
         return c;
+    }
+
+    /** Water in a top layer of parts at this spot (e.g. left from before a restart), in units. */
+    private static float topLayer(ServerLevel level, int x, int y, int z) {
+        for (MicroPart p : MicroBlocks.get(level, new BlockPos(x, y, z))) {
+            if (p.isFluid() && p.material().getFluidState().is(net.minecraft.tags.FluidTags.WATER)
+                    && p.y0() == 0 && p.x0() == 0 && p.z0() == 0 && p.x1() == 16 && p.z1() == 16) return p.y1() / 2f;
+        }
+        return 0;
     }
 
     /** Someone took or added water blocks behind our back (buckets, ice, vanilla): count them in. */
@@ -378,7 +404,7 @@ public final class WaterSim {
             if (level.hasChunk(BlockPos.getX(key) >> 4, BlockPos.getZ(key) >> 4)) continue;
             it.remove();
             ACTIVE.remove(key);
-            FILMS.remove(key); // left to vanilla, which dries it when the chunk loads
+            forgetFilm(key); // its timer clears the layer if nobody comes back for it
             long col = column(BlockPos.getX(key), BlockPos.getZ(key));
             if (COLUMNS.addTo(col, -1) <= 1) COLUMNS.remove(col);
         }
@@ -394,7 +420,7 @@ public final class WaterSim {
 
         Col col = resolve(level, x, base, z);
         if (col == null) { // built over or filled in: whatever blocks are left stay as they are
-            FILMS.remove(key);
+            clearFilm(level, key);
             removeCell(key);
             return;
         }
@@ -502,11 +528,14 @@ public final class WaterSim {
         }
     }
 
-    /** Blocks to show for a volume, with hysteresis: a block appears at 5/8 full and goes below 3/8. */
+    /**
+     * Whole blocks to show for a volume (the rest shows as a layer on top): a block appears when
+     * it's all but full and goes once it's an eighth short, so surfaces don't flicker.
+     */
     private static int wanted(Cell c) {
         int want = c.shown;
-        while (want < MAX_STACK && c.v >= want * 8f + 5f) want++;
-        while (want > 0 && c.v < (want - 1) * 8f + 3f) want--;
+        while (want < MAX_STACK && c.v >= want * 8f + 7.5f) want++;
+        while (want > 0 && c.v < want * 8f - 1f) want--;
         return want;
     }
 
@@ -521,7 +550,7 @@ public final class WaterSim {
                 break;
             }
             if (s.is(ModBlocks.LEAF_PILE)) Runoff.washLeaves(level, m.immutable(), level.random);
-            else if (!s.isAir() && !s.is(Blocks.WATER) && !s.is(Blocks.SNOW) && !com.microparts.MicroBlocks.is(s)) level.destroyBlock(m, true); // plants wash out (a passing water line just gives way)
+            else if (!s.isAir() && !s.is(Blocks.WATER) && !s.is(Blocks.SNOW) && !MicroBlocks.is(s)) level.destroyBlock(m, true); // plants wash out (a passing water line just gives way)
             level.setBlock(m, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
         }
         for (int i = c.shown - 1; i >= want; i--) {
@@ -533,28 +562,34 @@ public final class WaterSim {
     }
 
     /**
-     * Less than a full block of water shows as shallow flowing water, its height following the
-     * volume: a damp eighth after a shower, nearly full just before it becomes a block. Only in
-     * open air (plants and snow keep it out of sight).
+     * The water above a cell's whole blocks shows as a flat layer at its real height, in
+     * sixteenths of a block: a film after a shower, a puddle, the last of a pond drying out, or a
+     * lake a little above its last whole block. Only in open air (or over a passing water line);
+     * plants and snow keep it out of sight.
      */
     private static void showFilm(ServerLevel level, int x, int base, int z, Cell c) {
         long key = BlockPos.asLong(x, base, z);
-        if (c.shown > 0 || c.v < FILM_SHOW) {
-            if (c.shown == 0) clearFilm(level, key);
-            else FILMS.remove(key); // a real block replaced it
+        int px = Mth.clamp(Math.round((c.v - c.shown * 8f) * 2f), 0, 15);
+        BlockPos pos = new BlockPos(x, base + c.shown, z);
+        long old = TOPS.get(key);
+        if (old != NONE && old != pos.asLong()) clearFilm(level, key); // the water rose or fell a block
+        if (px == 0 || c.shown >= MAX_STACK) {
+            clearFilm(level, key);
             return;
         }
-        BlockPos pos = BlockPos.of(key);
         BlockState s = level.getBlockState(pos);
-        boolean flowing = s.is(Blocks.WATER) && !s.getFluidState().isSource();
-        if (!s.isAir() && !flowing && !com.microparts.MicroBlocks.is(s)) { // a passing water line gives way to it
-            FILMS.remove(key);
+        boolean open = s.isAir() || MicroBlocks.is(s) && s.canBeReplaced() || s.is(Blocks.WATER) && !s.getFluidState().isSource();
+        if (!open) {
+            clearFilm(level, key);
             return;
         }
-        int amount = Mth.clamp(Math.round(c.v * 1.4f), 1, 7); // 5 units, where a block appears, is nearly full
-        BlockState want = net.minecraft.world.level.material.Fluids.FLOWING_WATER.getFlowing(amount, false).createLegacyBlock();
-        FILMS.add(key);
-        if (s != want) level.setBlock(pos, want, Block.UPDATE_CLIENTS);
+        // Kept a while unless refreshed: the sweep comes round every few minutes, and a cell left
+        // behind in an unloaded chunk or before a restart clears itself.
+        int life = Math.max(6000, (int) (sweepDays() * 24000f * 4));
+        if (!MicroBlocks.set(level, pos, java.util.List.of(MicroPart.fluid(0, 0, 0, 16, px, 16, net.minecraft.world.level.material.Fluids.WATER)),
+                Block.UPDATE_CLIENTS, life)) return;
+        TOPS.put(key, pos.asLong());
+        HELD.add(pos.asLong());
     }
 
     private static void clearShown(ServerLevel level, int x, int base, int z, Cell c) {
@@ -583,6 +618,32 @@ public final class WaterSim {
             }
         }
         return open(level, pos);
+    }
+
+    /**
+     * Water the simulation is moving: vanilla mustn't spread it as well (the simulation moves it
+     * itself, and shows the part-filled tops as layers of water; vanilla's flowing water would
+     * fight those for the same blocks).
+     */
+    public static boolean moves(ServerLevel level, BlockPos pos) {
+        return enabled() && !COLUMNS.isEmpty() && pos.getY() >= level.getSeaLevel()
+                && COLUMNS.containsKey(column(pos.getX(), pos.getZ()));
+    }
+
+    /**
+     * Vanilla flowing water fed by simulated water (or standing in a simulated column): a second
+     * copy of water the simulation already moves and shows. It dries up; the rest of its stream
+     * then runs dry as vanilla water normally does when its source goes.
+     */
+    public static boolean vanillaCopy(ServerLevel level, BlockPos pos) {
+        if (!enabled() || COLUMNS.isEmpty()) return false;
+        if (moves(level, pos)) return true;
+        for (Direction d : Direction.values()) {
+            if (d == Direction.DOWN) continue;
+            BlockPos n = pos.relative(d);
+            if (level.getFluidState(n).isSource() && moves(level, n)) return true;
+        }
+        return false;
     }
 
     /**

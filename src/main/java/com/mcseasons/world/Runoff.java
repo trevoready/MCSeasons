@@ -26,7 +26,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.material.Fluids;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -125,14 +124,14 @@ public final class Runoff {
     /** A particle carrying at least this much shows wherever it is (a single rain parcel just does). */
     private static final float SHOW_VOLUME = 0.5f;
     /**
-     * Below this much water a stream is a thin line (a strip of water narrower than a block,
-     * wider the more there is); from here on it is real flowing water.
+     * Below this much water a stream is a line narrower than a block, wider the more there is;
+     * from here on it fills the block's width and gets deeper instead.
      */
     private static final float THIN_MAX = 4f;
     /** Thin water lines shown: per block, which ways the line runs and how wide it is (see {@link #line}). */
     private static final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap LINES = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
     private static final int FLOOR = 1 << 8;
-    private static final int WIDTH_SHIFT = 12;
+    private static final int WIDTH_SHIFT = 12, DEPTH_SHIFT = 17, SIZE_MASK = 31;
     /** Smallest parcel of water sent downhill (units). */
     private static final float MIN_PARCEL = 0.5f;
     /** A particle this small has soaked away entirely. */
@@ -524,46 +523,39 @@ public final class Runoff {
         if (!held && SHOWN.size() >= SeasonsConfig.get().maxRunoffBlocks) return;
         if (WaterSim.holdsFilm(pos)) return; // standing shallow water already shows here
         BlockState s = level.getBlockState(pos);
-        boolean flowing = held && s.is(Blocks.WATER) && !s.getFluidState().isSource();
+        boolean flowing = held && s.is(Blocks.WATER) && !s.getFluidState().isSource(); // left from an older version
         boolean line = held && MicroBlocks.is(s);
         if (!s.isAir() && !flowing && !line) return; // plants, snow, anything else: the water runs under or through it unseen
-        if (vol < THIN_MAX && !flowing) {
-            int old = LINES.get(k);
-            int width = Math.max(old >>> WIDTH_SHIFT, Mth.clamp(2 * Math.round(1 + vol * 1.5f), 2, 14));
-            int now2 = (old & ~(-1 << WIDTH_SHIFT)) | shape | width << WIDTH_SHIFT;
-            if (now2 != old || !line) {
-                if (!MicroBlocks.set(level, pos, line(now2), Block.UPDATE_CLIENTS, TRAIL_TICKS * 4)) return;
-                LINES.put(k, now2);
-            } else {
-                MicroBlocks.keep(level, pos, TRAIL_TICKS * 4);
-            }
+        // Wider with more water up to the block's width, then deeper: depth grows with the square
+        // root of the flow, so only a big gully stream comes near a full block.
+        int width = vol < THIN_MAX ? Mth.clamp(2 * Math.round(1 + vol * 1.5f), 2, 14) : 16;
+        int depth = vol < THIN_MAX ? (width >= 8 ? 2 : 1) : Mth.clamp(2 * (int) Math.ceil(Math.sqrt(vol)), 2, 14);
+        int old = LINES.get(k);
+        width = Math.max(width, old >>> WIDTH_SHIFT & SIZE_MASK);
+        depth = Math.max(depth, old >>> DEPTH_SHIFT & SIZE_MASK);
+        int next = (old & ((1 << WIDTH_SHIFT) - 1)) | shape | width << WIDTH_SHIFT | depth << DEPTH_SHIFT;
+        if (next != old || !line) {
+            if (!MicroBlocks.set(level, pos, line(next), Block.UPDATE_CLIENTS, TRAIL_TICKS * 4)) return;
+            LINES.put(k, next);
         } else {
-            // Depth grows with the square root of the flow: only a big gully stream comes near a full block.
-            int amount = Mth.clamp((int) Math.ceil(Math.sqrt(vol)), 1, 7);
-            boolean falling = (shape & FLOOR) == 0;
-            if (flowing) {
-                amount = Math.max(amount, s.getFluidState().getAmount());
-                falling |= s.getFluidState().getValue(net.minecraft.world.level.material.FlowingFluid.FALLING);
-            }
-            BlockState want = Fluids.FLOWING_WATER.getFlowing(amount, falling).createLegacyBlock();
-            if (s != want) level.setBlock(pos, want, Block.UPDATE_CLIENTS);
-            LINES.remove(k);
+            MicroBlocks.keep(level, pos, TRAIL_TICKS * 4);
         }
         SHOWN.put(k, now + TRAIL_TICKS);
     }
 
-    /** The water parts of a thin line (see {@link #show} for the shape bits; width in sixteenths above them). */
+    /** The water parts of a line of running water (see {@link #show} for the shape bits; width and depth in sixteenths above them). */
     private static java.util.List<MicroPart> line(int shape) {
-        int w = shape >>> WIDTH_SHIFT;
+        int w = shape >>> WIDTH_SHIFT & SIZE_MASK;
+        int t = shape >>> DEPTH_SHIFT & SIZE_MASK; // depth on the ground
         int c0 = (16 - w) / 2, c1 = c0 + w;
-        int t = w >= 8 ? 2 : 1; // depth on the ground
+        int f = Math.max(1, t / 2); // thickness of a sheet running down a face
         var water = net.minecraft.world.level.material.Fluids.WATER;
         java.util.List<MicroPart> parts = new java.util.ArrayList<>();
         if ((shape & FLOOR) != 0) parts.add(MicroPart.fluid(c0, 0, c0, c1, t, c1, water));
         for (int i = 0; i < 4; i++) {
             Direction d = Direction.from2DDataValue(i);
             boolean arm = (shape & 1 << i) != 0, sheet = (shape & 1 << (i + 4)) != 0;
-            int s = sheet ? 1 : 0; // a sheet down the face on that side: the strip stops short of it
+            int s = sheet ? f : 0; // a sheet down the face on that side: the strip stops short of it
             if (arm && (shape & FLOOR) != 0) {
                 switch (d) {
                     case NORTH -> { if (s < c0) parts.add(MicroPart.fluid(c0, 0, s, c1, t, c0, water)); }
@@ -575,10 +567,10 @@ public final class Runoff {
             }
             if (sheet) {
                 switch (d) {
-                    case NORTH -> parts.add(MicroPart.fluid(c0, 0, 0, c1, 16, 1, water));
-                    case SOUTH -> parts.add(MicroPart.fluid(c0, 0, 15, c1, 16, 16, water));
-                    case WEST -> parts.add(MicroPart.fluid(0, 0, c0, 1, 16, c1, water));
-                    case EAST -> parts.add(MicroPart.fluid(15, 0, c0, 16, 16, c1, water));
+                    case NORTH -> parts.add(MicroPart.fluid(c0, 0, 0, c1, 16, f, water));
+                    case SOUTH -> parts.add(MicroPart.fluid(c0, 0, 16 - f, c1, 16, 16, water));
+                    case WEST -> parts.add(MicroPart.fluid(0, 0, c0, f, 16, c1, water));
+                    case EAST -> parts.add(MicroPart.fluid(16 - f, 0, c0, 16, 16, c1, water));
                     default -> {}
                 }
             }

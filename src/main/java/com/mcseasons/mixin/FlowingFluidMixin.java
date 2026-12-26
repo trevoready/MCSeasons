@@ -37,6 +37,18 @@ public abstract class FlowingFluidMixin {
         if (level instanceof ServerLevel && !state.isSource() && (Runoff.holds(pos) || com.mcseasons.world.WaterSim.holdsFilm(pos))) {
             level.scheduleTick(pos, state.getType(), 10);
             ci.cancel();
+            return;
         }
+        if (level instanceof ServerLevel sl && !state.isSource() && state.is(net.minecraft.tags.FluidTags.WATER)
+                && com.mcseasons.world.WaterSim.vanillaCopy(sl, pos)) {
+            level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_ALL);
+            ci.cancel();
+        }
+    }
+
+    /** Simulated water spreads by the water simulation only, never by vanilla too. */
+    @Inject(method = "spread", at = @At("HEAD"), cancellable = true)
+    private void mcseasons$simulatedDoesntSpread(Level level, BlockPos pos, FluidState state, CallbackInfo ci) {
+        if (level instanceof ServerLevel sl && state.is(net.minecraft.tags.FluidTags.WATER) && com.mcseasons.world.WaterSim.moves(sl, pos)) ci.cancel();
     }
 }
