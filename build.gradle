@@ -11,6 +11,8 @@ repositories {
 	// for more information about repositories.
 	maven { url = "https://maven.terraformersmc.com/releases/" } // Mod Menu
 	maven { url = "https://maven.shedaniel.me/" }                 // Cloth Config
+	// Microparts (thin water lines) is published locally from ../Microparts: ./gradlew publishToMavenLocal
+	mavenLocal()
 }
 
 loom {
@@ -32,6 +34,10 @@ dependencies {
 
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Microparts: blocks made of parts smaller than a block. Bundled inside our jar.
+	modImplementation "com.microparts:microparts:${project.microparts_version}"
+	include "com.microparts:microparts:${project.microparts_version}"
 
 	// Optional: settings screen. Both are on the dev classpath; players install them separately.
 	modImplementation "com.terraformersmc:modmenu:${project.modmenu_version}"

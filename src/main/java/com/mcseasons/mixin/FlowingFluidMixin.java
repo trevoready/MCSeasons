@@ -9,7 +9,9 @@ import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(FlowingFluid.class)
 public abstract class FlowingFluidMixin {
@@ -22,5 +24,19 @@ public abstract class FlowingFluidMixin {
     private boolean mcseasons$noMeltSprings(FlowingFluid fluid, Level level, Level levelArg, BlockPos pos, BlockState state) {
         if (level instanceof ServerLevel sl && (Runoff.nearTracked(sl, pos) || com.mcseasons.world.WaterSim.blocksInfiniteSource(sl, pos))) return false;
         return ((FlowingFluidInvoker) fluid).mcseasons$canConvertToSource(level);
+    }
+
+    /**
+     * Runoff shows passing water, and the water simulation shows shallow water (less than a
+     * block), as flowing blocks they place and remove themselves. Vanilla would
+     * dry them up at once (no source behind them) or spread them. The tick is put off rather
+     * than dropped, so after a restart, when runoff no longer holds them, vanilla dries them up.
+     */
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
+    private void mcseasons$holdRunoff(Level level, BlockPos pos, FluidState state, CallbackInfo ci) {
+        if (level instanceof ServerLevel && !state.isSource() && (Runoff.holds(pos) || com.mcseasons.world.WaterSim.holdsFilm(pos))) {
+            level.scheduleTick(pos, state.getType(), 10);
+            ci.cancel();
+        }
     }
 }

@@ -110,10 +110,10 @@ public class SeasonsConfig {
     public boolean meltRunoff = true;
     /** Water units (8 = one block) each melted snow layer makes. Fresh snow is about 10:1 snow to water: one layer (1/8 block) melts to 0.1 of a water level. */
     public float meltwaterPerLayer = 0.1f;
-    /** Cap on meltwater pond and stream blocks in the world. */
+    /** Cap on meltwater pond blocks, and separately on flowing runoff blocks shown, in the world. */
     public int maxRunoffBlocks = 20000;
-    /** Performance: meltwater parcels traced downhill per tick. */
-    public int runoffParcelsPerTick = 48;
+    /** Performance: runoff water particles moved a block downhill per tick. */
+    public int runoffParcelsPerTick = 256;
     /** How fast meltwater ponds soak away and evaporate (1 = normal). */
     public float runoffDryRate = 1.0f;
     /** Finite water: how hard it rains (1 = an eighth of a block of water per day of rain, double in thunderstorms). */
@@ -187,6 +187,11 @@ public class SeasonsConfig {
             // Small ponds used to dry out completely; now they're protected and this is the floor.
             if (instance.smallPondSize == 48) instance.smallPondSize = 200;
             instance.configVersion = 6;
+        }
+        if (instance.configVersion < 7) {
+            // Runoff became particles that move a block per step instead of whole traces.
+            if (instance.runoffParcelsPerTick == 48) instance.runoffParcelsPerTick = 256;
+            instance.configVersion = 7;
         }
         save();
     }

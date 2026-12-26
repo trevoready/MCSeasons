@@ -99,7 +99,7 @@ public final class SeasonsConfigScreen {
         // --- Meltwater ---
         ConfigCategory melt = b.getOrCreateCategory(t("Meltwater"));
         melt.addEntry(bool(e, "Snowmelt runoff", c.meltRunoff, d.meltRunoff,
-                "Melting snow runs downhill as streams, fills valleys and floods river banks, then dries up.", v -> c.meltRunoff = v));
+                "Rain and melting snow run downhill as passing streams of flowing water, fill hollows and flood river banks, then dry up.", v -> c.meltRunoff = v));
         melt.addEntry(e.startFloatField(t("Meltwater per snow layer"), c.meltwaterPerLayer).setDefaultValue(d.meltwaterPerLayer).setMin(0).setMax(8)
                 .setTooltip(t("8 = one block of water. Fresh snow is about 10:1 snow to water, so 0.1 is realistic."))
                 .setSaveConsumer(v -> c.meltwaterPerLayer = v).build());
@@ -119,8 +119,8 @@ public final class SeasonsConfigScreen {
                 v -> c.structuralCollapse = v));
         melt.addEntry(e.startIntField(t("Max meltwater blocks"), c.maxRunoffBlocks).setDefaultValue(d.maxRunoffBlocks).setMin(0).setMax(500000)
                 .setSaveConsumer(v -> c.maxRunoffBlocks = v).build());
-        melt.addEntry(e.startIntSlider(t("Runoff parcels per tick"), c.runoffParcelsPerTick, 0, 512).setDefaultValue(d.runoffParcelsPerTick)
-                .setTooltip(t("Performance: how much meltwater is traced downhill each tick."))
+        melt.addEntry(e.startIntSlider(t("Runoff particles per tick"), c.runoffParcelsPerTick, 0, 2048).setDefaultValue(d.runoffParcelsPerTick)
+                .setTooltip(t("Performance: how many runoff water particles move a block downhill each tick. Too few and streams run slowly."))
                 .setSaveConsumer(v -> c.runoffParcelsPerTick = v).build());
 
         // --- Wind & leaves ---

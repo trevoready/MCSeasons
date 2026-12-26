@@ -70,6 +70,7 @@ public final class WaterSystem {
             return;
         }
 
+        if (cfg.waterEnabled() && cfg.meltRunoff) WaterSim.rainRunoff(level, x, z, r); // rain runs off downhill and fills hollows
         droughtFarmland(level, pos, cfg, r);
     }
 
