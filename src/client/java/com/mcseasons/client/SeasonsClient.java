@@ -47,6 +47,21 @@ public class SeasonsClient implements ClientModInitializer {
             SeasonClock.storm = payload.storm();
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(com.mcseasons.net.TemperaturePayload.TYPE,
+                (payload, context) -> ClientTemperature.receive(payload.celsius()));
+        ClientPlayNetworking.registerGlobalReceiver(com.mcseasons.net.HeatmapPayload.TYPE,
+                (payload, context) -> HeatmapRenderer.receive(payload));
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            ClientTemperature.reset();
+            HeatmapRenderer.reset();
+        });
+        net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register(ClientTemperature::render);
+        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(HeatmapRenderer::render);
+        // Stone beside lava glows a little red (these models are tintable, see assets/minecraft/models/block).
+        ColorProviderRegistry.BLOCK.register((state, level, pos, tint) -> ClientHeatTint.stone(level, pos),
+                Blocks.STONE, Blocks.COBBLESTONE, Blocks.DEEPSLATE, Blocks.COBBLED_DEEPSLATE,
+                Blocks.ANDESITE, Blocks.DIORITE, Blocks.GRANITE, Blocks.TUFF);
+
         ParticleFactoryRegistry.getInstance().register(ModParticles.FALLING_LEAF, FallingLeafParticle.Provider::new);
         ParticleFactoryRegistry.getInstance().register(ModParticles.BLOWING_SNOW, BlowingSnowParticle.Provider::new);
 
@@ -79,6 +94,7 @@ public class SeasonsClient implements ClientModInitializer {
         WindParticles.tick(mc);
         BlizzardParticles.tick(mc);
         MeltDrips.tick(mc);
+        ClientThermals.tick(mc);
 
         // Leaf/grass colours are baked into chunk meshes, so rebuild them when the colours shift.
         int key = ClientColors.colorKey();

@@ -45,6 +45,10 @@ public final class WaterSystem {
         boolean cold = biome.value().coldEnoughToSnow(pos.above());
 
         if (s.is(Blocks.ICE) || s.is(ModBlocks.THIN_ICE)) {
+            if (SeasonsConfig.get().temperature && magmaVent(level, pos)) {
+                level.setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());
+                return;
+            }
             if (!cold && s.is(Blocks.ICE) && SeasonClock.meltFactor(pos.getY()) > 0) { // lakes thaw from the valleys up
                 float chance = SunUtil.isSunlit(level, pos.above()) ? 0.3f : 0.06f;
                 if (r.nextFloat() < chance) level.setBlockAndUpdate(pos, ModBlocks.THIN_ICE.defaultBlockState()
@@ -114,6 +118,7 @@ public final class WaterSystem {
         if (isOceanic(holder) && !holder.is(Biomes.FROZEN_OCEAN) && !holder.is(Biomes.DEEP_FROZEN_OCEAN)
                 && biomeTemp(biome, pos) > SEA_FREEZE) return;
         if (Heat.atPoint(level, pos.above()) >= 0.25f) return; // a fire or torch on the bank keeps it open
+        if (magmaVent(level, pos)) return; // warm water welling up from magma on the bed
         boolean shore = false;
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockState n = level.getBlockState(pos.relative(d));
@@ -129,6 +134,23 @@ public final class WaterSystem {
             chance *= 0.25f;
         }
         if (r.nextFloat() < chance) level.setBlockAndUpdate(pos, ModBlocks.THIN_ICE.defaultBlockState());
+    }
+
+    /**
+     * Magma on the bed below (it raises a whirlpool bubble column) sends warm water up, so the
+     * surface above it and for a couple of blocks around never freezes: a strip of open sea
+     * follows the magma across a frozen ocean.
+     */
+    static boolean magmaVent(ServerLevel level, BlockPos surface) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int dy = 0; dy <= 2; dy++) {
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                if (dx * dx + dz * dz > 5) continue;
+                BlockState s = level.getBlockState(m.set(surface.getX() + dx, surface.getY() - dy, surface.getZ() + dz));
+                if (s.is(Blocks.BUBBLE_COLUMN) && s.getValue(net.minecraft.world.level.block.BubbleColumnBlock.DRAG_DOWN)) return true;
+            }
+        }
+        return false;
     }
 
     private static float biomeTemp(Biome biome, BlockPos pos) {

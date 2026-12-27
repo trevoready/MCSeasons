@@ -45,21 +45,23 @@ public final class WindParticles {
             float rate = LeafSpecies.of(st).shedRate(m.getY());
             if (rate <= 0) continue;
             float gust = ClientAir.gust(level, m.getX(), m.getZ());
-            if (r.nextFloat() < rate * mult * (0.3f + s * gust * 1.4f)) {
+            if (r.nextFloat() < rate * mult * (0.3f + s * gust * 1.4f) * WindField.stormFactor(s * gust, 0.5f)) {
                 level.addParticle(ModParticles.FALLING_LEAF,
                         m.getX() + r.nextFloat(), m.getY() - 0.05, m.getZ() + r.nextFloat(), 0, 0, 0);
             }
         }
 
-        // Gusts lift dry leaves out of exposed piles.
-        if (s < 0.2f || level.isRaining()) return;
-        for (int i = 0; i < 24; i++) {
+        // Gusts lift leaves out of exposed piles. Wet leaves need a gale.
+        if (s < 0.2f) return;
+        float thr = level.isRaining() ? 0.3f : 0.12f;
+        int samples = (int) Math.min(96, 24 * WindField.stormFactor(s, 0.45f));
+        for (int i = 0; i < samples; i++) {
             m.set(cam.x + r.nextInt(33) - 16, cam.y + r.nextInt(9) - 4, cam.z + r.nextInt(33) - 16);
             if (!level.getBlockState(m).is(ModBlocks.LEAF_PILE)) continue;
             float gust = ClientAir.gust(level, m.getX(), m.getZ());
             float shelter = ClientAir.shelter(level, m.getX() + 0.5, m.getZ() + 0.5, ClientAir.groundY(level, m.getX(), m.getZ()));
             float push = s * gust * WindField.heightFactor(0) * (1 - 0.75f * shelter);
-            if (push < 0.14f || r.nextFloat() > (push - 0.12f) * 3f) continue;
+            if (push < thr + 0.02f || r.nextFloat() > (push - thr) * 3f) continue;
             level.addParticle(ModParticles.FALLING_LEAF, m.getX() + r.nextFloat(), m.getY() + 0.4, m.getZ() + r.nextFloat(),
                     ClientWind.x * 0.1, 0.05 + push * 0.15, ClientWind.z * 0.1);
         }

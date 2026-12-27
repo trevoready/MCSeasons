@@ -39,7 +39,7 @@ public final class BlizzardParticles {
         float rain = level.getRainLevel(1f);
         if (biome.hasPrecipitation() && rain > 0.2f && SeasonClock.storm > 0.55f) {
             float intensity = Mth.clamp((SeasonClock.storm - 0.4f) / 0.6f, 0f, 1f) * rain;
-            int n = (int) (55 * intensity);
+            int n = (int) (55 * intensity * Math.min(2.5f, WindField.stormFactor(wind, 0.5f)));
             for (int i = 0; i < n; i++) {
                 double x = cam.x + r.nextInt(29) - 14 + r.nextDouble();
                 double y = cam.y + r.nextInt(14) - 3 + r.nextDouble();
@@ -55,7 +55,8 @@ public final class BlizzardParticles {
         // goes in a breeze, wet snow needs a gale, and behind walls the air is too calm.
         if (wind > 0.2f) {
             float thr = SnowDrift.THRESHOLD * SnowDrift.stickiness(level, camPos);
-            for (int i = 0; i < 48; i++) {
+            int samples = (int) Math.min(192, 48 * WindField.stormFactor(wind, 0.45f));
+            for (int i = 0; i < samples; i++) {
                 int x = camPos.getX() + r.nextInt(33) - 16;
                 int z = camPos.getZ() + r.nextInt(33) - 16;
                 int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);

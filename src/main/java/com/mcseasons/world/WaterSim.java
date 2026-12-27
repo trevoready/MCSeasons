@@ -51,6 +51,8 @@ public final class WaterSim {
     private static final class Cell {
         float v;
         int shown;
+        /** Its top is drawn sloped toward neighbours at other levels (see {@link #corners}). */
+        boolean sloped;
     }
 
     /** Where a column of water stands: its lowest free block above the ground, or that it sits on the sea. */
@@ -114,6 +116,12 @@ public final class WaterSim {
         if (COLUMNS.addTo(col, -1) <= 1) COLUMNS.remove(col);
     }
     private static final int MAX_STACK = 48;
+    /**
+     * Pour over a lip, units per step = WEIR x depth^1.5 (depth in units above the lip): about half
+     * a block's depth pours a sixth of a unit a step, so the water before the lip slopes about an
+     * eighth of a block per block there.
+     */
+    private static final float WEIR = 0.02f;
     /** A film this thin clings to the ground: it doesn't run on flat ground, it evaporates or soaks in. */
     private static final float RETAINED = 1f;
     /** Size of one parcel of rain runoff (units). */
@@ -189,11 +197,11 @@ public final class WaterSim {
 
     /** Water in a top layer of parts at this spot (e.g. left from before a restart), in units. */
     private static float topLayer(ServerLevel level, int x, int y, int z) {
+        float units = 0;
         for (MicroPart p : MicroBlocks.get(level, new BlockPos(x, y, z))) {
-            if (p.isFluid() && p.material().getFluidState().is(net.minecraft.tags.FluidTags.WATER)
-                    && p.y0() == 0 && p.x0() == 0 && p.z0() == 0 && p.x1() == 16 && p.z1() == 16) return p.y1() / 2f;
+            if (p.isFluid() && p.material().getFluidState().is(net.minecraft.tags.FluidTags.WATER) && p.y0() == 0) units += p.volume() * 8f;
         }
-        return 0;
+        return units;
     }
 
     /** Someone took or added water blocks behind our back (buckets, ice, vanilla): count them in. */
@@ -482,12 +490,19 @@ public final class WaterSim {
                 spill[d] = nv <= 0.02f && nc.base() != base && Runoff.surface(level, nx, nz) == nc.base()
                         && (nc.base() < base || Runoff.hasExit(level, nx, nz));
             }
-            float diff = surface - nSurface;
+            // Over an edge (whatever is below: dry ground, a pool, the sea) the water pours off at a
+            // rate set by how deep it stands above its own floor, as over a weir, not by how far it
+            // falls; otherwise a cell on a tall drop empties in one step and refills, flickering.
+            boolean over = nSurface < base * 8f;
+            float diff = surface - Math.max(nSurface, base * 8f);
             // Water joins water readily; spreading onto dry ground needs a bit of a head.
             float needed = nv > 0.02f || sea[d] ? 0.25f : 2f;
             if (diff < needed) continue;
-            // Each side can take up to a fifth of the difference (it settles in a few steps without sloshing).
-            q[d] = Math.min(diff / 5f, 8f);
+            // Each side can take up to a fifth of the difference (it settles in a few steps without
+            // sloshing). Over a lip it's the weir rule instead, flow growing with depth to the 1.5:
+            // the water leading up to the lip then has to slope down to carry that flow, a taper that
+            // is short and steep while a lot pours over and grows longer and gentler as it empties.
+            q[d] = over ? Math.min(WEIR * diff * (float) Math.sqrt(diff), 8f) : Math.min(diff / 5f, 8f);
             total += q[d];
         }
 
@@ -530,17 +545,25 @@ public final class WaterSim {
 
     /**
      * Whole blocks to show for a volume (the rest shows as a layer on top): a block appears when
-     * it's all but full and goes once it's an eighth short, so surfaces don't flicker.
+     * it's all but full and goes once it's a quarter short, so surfaces don't flicker.
      */
     private static int wanted(Cell c) {
         int want = c.shown;
         while (want < MAX_STACK && c.v >= want * 8f + 7.5f) want++;
-        while (want > 0 && c.v < want * 8f - 1f) want--;
+        while (want > 0 && c.v < want * 8f - 2f) want--;
         return want;
     }
 
     private static void display(ServerLevel level, int x, int base, int z, Cell c) {
         int want = wanted(c);
+        float[] corners = corners(level, x, base, z, c);
+        if (corners != null) {
+            // Sloped top: whole blocks only up to the block the slope sits in.
+            float surface = base * 8f + c.v, lo = surface;
+            for (float h : corners) lo = Math.min(lo, h);
+            int slot = Math.max(base, Math.min((int) Math.floor(lo / 8f), (int) Math.ceil(surface / 8f) - 1));
+            want = Math.min(want, slot - base);
+        }
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int i = c.shown; i < want; i++) {
             m.set(x, base + i, z);
@@ -558,7 +581,79 @@ public final class WaterSim {
             if (isSource(level.getBlockState(m))) level.setBlock(m, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         }
         c.shown = want;
-        showFilm(level, x, base, z, c);
+        showFilm(level, x, base, z, c, corners);
+    }
+
+    /** Slopes start where a cell's corners differ from its own level by this much (units), and stop below half of it. */
+    private static final float SLOPE_START = 1.5f;
+    /** Water pouring over a brink thins to about this share of its depth there. */
+    private static final float BRINK_DEPTH = 0.6f;
+
+    /**
+     * Surface heights (units) at a cell's four corners, -x-z, +x-z, -x+z, +x+z, each the average of
+     * the water levels of the cells sharing that corner, the way vanilla slopes its water. Banks
+     * as high as the water don't count; a drop (dry ground or water below this cell's floor)
+     * counts as the brink, where the water thins as it pours over. Null when the top is flat
+     * enough to draw level.
+     */
+    private static float[] corners(ServerLevel level, int x, int base, int z, Cell c) {
+        float surface = base * 8f + c.v;
+        if (c.v < 0.5f) {
+            c.sloped = false;
+            return null;
+        }
+        float brink = base * 8f + BRINK_DEPTH * c.v;
+        float[] n = new float[9]; // the 3x3 around it, self in the middle
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                n[(dz + 1) * 3 + dx + 1] = dx == 0 && dz == 0 ? surface : neighbourLevel(level, x + dx, z + dz, base, surface, brink);
+            }
+        }
+        float[] out = new float[4];
+        float spread = 0;
+        for (int i = 0; i < 4; i++) {
+            int sx = (i & 1) == 0 ? -1 : 1, sz = (i & 2) == 0 ? -1 : 1;
+            float sum = 0;
+            int count = 0;
+            for (int k = 0; k < 4; k++) {
+                int ox = (k & 1) == 0 ? 0 : sx, oz = (k & 2) == 0 ? 0 : sz;
+                float v = n[(oz + 1) * 3 + ox + 1];
+                if (Float.isNaN(v)) continue;
+                sum += v;
+                count++;
+            }
+            out[i] = sum / count;
+            spread = Math.max(spread, Math.abs(out[i] - surface));
+        }
+        c.sloped = spread >= (c.sloped ? SLOPE_START / 2 : SLOPE_START);
+        return c.sloped ? out : null;
+    }
+
+    /**
+     * The water level (units) in the column next door, as far as sloping this cell goes: NaN for
+     * a bank (solid at or above the water) or a dry shore above this cell's floor; the brink level
+     * for a drop or for water standing below this cell's floor.
+     */
+    private static float neighbourLevel(ServerLevel level, int x, int z, int base, float surface, float brink) {
+        if (!level.hasChunk(x >> 4, z >> 4)) return Float.NaN;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        int top = (int) Math.floor(surface / 8f);
+        for (int y = top; y >= top - 12; y--) {
+            BlockState s = level.getBlockState(m.set(x, y, z));
+            float h;
+            if (isSource(s)) {
+                h = (y + 1) * 8f + topLayer(level, x, y + 1, z);
+            } else if (solid(s)) {
+                if ((y + 1) * 8f >= surface) return Float.NaN; // a bank as high as the water
+                float film = topLayer(level, x, y + 1, z);
+                if (film < 0.25f) return y + 1 < base ? brink : Float.NaN; // dry: a drop, or a shore
+                h = (y + 1) * 8f + film;
+            } else {
+                continue;
+            }
+            return h < base * 8f ? brink : h;
+        }
+        return brink; // a deep drop
     }
 
     /**
@@ -567,13 +662,14 @@ public final class WaterSim {
      * lake a little above its last whole block. Only in open air (or over a passing water line);
      * plants and snow keep it out of sight.
      */
-    private static void showFilm(ServerLevel level, int x, int base, int z, Cell c) {
+    private static void showFilm(ServerLevel level, int x, int base, int z, Cell c, float[] corners) {
         long key = BlockPos.asLong(x, base, z);
-        int px = Mth.clamp(Math.round((c.v - c.shown * 8f) * 2f), 0, 15);
         BlockPos pos = new BlockPos(x, base + c.shown, z);
         long old = TOPS.get(key);
         if (old != NONE && old != pos.asLong()) clearFilm(level, key); // the water rose or fell a block
-        if (px == 0 || c.shown >= MAX_STACK) {
+        java.util.List<MicroPart> parts = corners != null ? slope(corners, pos.getY() * 8f)
+                : layer(Mth.clamp(Math.round((c.v - c.shown * 8f) * 2f), 0, 15));
+        if (parts.isEmpty() || c.shown >= MAX_STACK) {
             clearFilm(level, key);
             return;
         }
@@ -586,10 +682,41 @@ public final class WaterSim {
         // Kept a while unless refreshed: the sweep comes round every few minutes, and a cell left
         // behind in an unloaded chunk or before a restart clears itself.
         int life = Math.max(6000, (int) (sweepDays() * 24000f * 4));
-        if (!MicroBlocks.set(level, pos, java.util.List.of(MicroPart.fluid(0, 0, 0, 16, px, 16, net.minecraft.world.level.material.Fluids.WATER)),
-                Block.UPDATE_CLIENTS, life)) return;
+        if (!MicroBlocks.set(level, pos, parts, Block.UPDATE_CLIENTS, life)) return;
         TOPS.put(key, pos.asLong());
         HELD.add(pos.asLong());
+    }
+
+    /** A flat layer of water this many sixteenths deep (none for 0). */
+    private static java.util.List<MicroPart> layer(int px) {
+        return px <= 0 ? java.util.List.of() : java.util.List.of(MicroPart.fluid(0, 0, 0, 16, px, 16, net.minecraft.world.level.material.Fluids.WATER));
+    }
+
+    /**
+     * A sloped top in the block whose floor is at {@code floor} units: 4x4 columns of water, each
+     * as high as the surface blended between the corner heights at its middle. Columns of the
+     * same height side by side are joined.
+     */
+    private static java.util.List<MicroPart> slope(float[] corners, float floor) {
+        java.util.List<MicroPart> parts = new java.util.ArrayList<>();
+        for (int j = 0; j < 4; j++) {
+            float fz = (j + 0.5f) / 4f;
+            int runStart = 0, runPx = -1;
+            for (int i = 0; i <= 4; i++) {
+                int px = -1;
+                if (i < 4) {
+                    float fx = (i + 0.5f) / 4f;
+                    float h = Mth.lerp(fz, Mth.lerp(fx, corners[0], corners[1]), Mth.lerp(fx, corners[2], corners[3]));
+                    px = Mth.clamp(Math.round((h - floor) * 2f), 0, 16);
+                }
+                if (px != runPx) {
+                    if (runPx > 0) parts.add(MicroPart.fluid(runStart * 4, 0, j * 4, i * 4, runPx, j * 4 + 4, net.minecraft.world.level.material.Fluids.WATER));
+                    runStart = i;
+                    runPx = px;
+                }
+            }
+        }
+        return parts;
     }
 
     private static void clearShown(ServerLevel level, int x, int base, int z, Cell c) {

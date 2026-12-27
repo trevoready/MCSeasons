@@ -21,6 +21,7 @@ import java.util.List;
 public class SeasonsConfig {
     public enum DestructionMode { OFF, WEAK_BLOCKS, FULL_COLLAPSE }
     public enum WaterMode { OFF, NEAR_PLAYER, FULL_SIM }
+    public enum TemperatureUnit { CELSIUS, FAHRENHEIT }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve("mcseasons.json");
@@ -99,6 +100,13 @@ public class SeasonsConfig {
 
     // --- Leaves ---
     public float leafRate = 1.0f;
+    /**
+     * How hard storms work on snow, leaves and fire: 1 = realistic (gales strip trees and drift
+     * snow in sheets), 0 = storms move things no faster than a breeze. Above 1 costs more CPU.
+     */
+    public float stormWind = 1.0f;
+    /** Wind steers fire: flames race downwind, barely creep upwind, and gales throw embers ahead. */
+    public boolean windFire = true;
 
     // --- Water ---
     public int maxFloodBlocks = 6000;
@@ -149,6 +157,38 @@ public class SeasonsConfig {
     public float blizzardHungerMultiplier = 2.0f;
     /** Block light that lets crops keep growing in winter (greenhouses). */
     public int greenhouseLight = 10;
+
+    // --- Temperature ---
+    /** Heat from fires, furnaces and lava warms rooms and conducts through blocks; snow on a heated roof melts. */
+    public boolean temperature = true;
+    /** Client and commands: how temperatures are shown. */
+    public TemperatureUnit temperatureUnit = TemperatureUnit.CELSIUS;
+    /** Performance: blocks of the heat field updated per tick. */
+    public int heatCellsPerTick = 4000;
+    /** Cap on blocks the heat field tracks. */
+    public int maxHeatCells = 60000;
+    /** Campfire smoke fills a closed room from the ceiling down; a chimney or an opening lets it out. */
+    public boolean smoke = true;
+    /** Breathing thick smoke hurts. */
+    public boolean smokeDamage = true;
+    /** Client: hot ground (lava) lifts a gliding elytra, cold ground (ice, snow) sinks it. */
+    public boolean thermals = true;
+    /** Sand touching lava fuses into glass. */
+    public boolean lavaGlass = true;
+    /** Skeletons in a blizzard freeze into strays; zombies in hot sun dry into husks. */
+    public boolean mobTemperature = true;
+    /** Cows, sheep, pigs and horses walk into the shade on hot afternoons. */
+    public boolean animalsSeekShade = true;
+    /** Exposed players start to freeze below this air temperature (C), blizzard or not. */
+    public float freezingTemperature = -20f;
+    /** Zombies dry into husks in sun at or above this air temperature (C). */
+    public float huskTemperature = 30f;
+    /** Animals look for shade at midday at or above this air temperature (C). */
+    public float shadeTemperature = 24f;
+    /** Client: season, day and the temperature where you stand, in the corner of the screen. */
+    public boolean temperatureHud = true;
+    /** Client: stone next to lava glows a little red. */
+    public boolean heatTint = true;
 
     public static SeasonsConfig get() { return instance; }
 
@@ -225,6 +265,7 @@ public class SeasonsConfig {
     /** Allowed range of each number setting; any number not listed must be 0 or more and at most a million. */
     private static final java.util.Map<String, double[]> RANGES = java.util.Map.ofEntries(
             java.util.Map.entry("daysPerSeason", new double[]{1, 365}),
+            java.util.Map.entry("stormWind", new double[]{0, 3}),
             java.util.Map.entry("columnsPerChunkPerTick", new double[]{0, 16}),
             java.util.Map.entry("simulationRadius", new double[]{1, 256}),
             java.util.Map.entry("maxSnowDepthLayers", new double[]{1, 256}),
@@ -246,7 +287,12 @@ public class SeasonsConfig {
             java.util.Map.entry("waterCellsPerTick", new double[]{0, 100_000}),
             java.util.Map.entry("maxWaterCells", new double[]{0, 2_000_000}),
             java.util.Map.entry("woodRotRate", new double[]{0, 1000}),
-            java.util.Map.entry("greenhouseLight", new double[]{0, 15}));
+            java.util.Map.entry("greenhouseLight", new double[]{0, 15}),
+            java.util.Map.entry("heatCellsPerTick", new double[]{0, 100_000}),
+            java.util.Map.entry("maxHeatCells", new double[]{0, 1_000_000}),
+            java.util.Map.entry("freezingTemperature", new double[]{-80, 20}),
+            java.util.Map.entry("huskTemperature", new double[]{-20, 100}),
+            java.util.Map.entry("shadeTemperature", new double[]{-20, 100}));
 
     private static double[] range(String key) {
         return RANGES.getOrDefault(key, new double[]{0, 1_000_000});

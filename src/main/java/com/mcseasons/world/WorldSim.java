@@ -28,6 +28,23 @@ public final class WorldSim {
         for (int i = 0; i < n; i++) {
             processColumn(level, cp.getMinBlockX() + r.nextInt(16), cp.getMinBlockZ() + r.nextInt(16), r, cfg);
         }
+        // Storms: extra wind-only passes, so a gale strips trees and drifts snow across the whole
+        // landscape at once rather than at the slow pace of the regular weather columns.
+        float extra = stormPasses(cfg) * rate;
+        int m = (int) extra + (r.nextFloat() < extra - (int) extra ? 1 : 0);
+        for (int i = 0; i < m; i++) {
+            int x = cp.getMinBlockX() + r.nextInt(16), z = cp.getMinBlockZ() + r.nextInt(16);
+            SnowReactor.runInternal(() -> {
+                if (cfg.windDrifts) SnowSystem.windOnly(level, x, z, r);
+                if (cfg.leaves) LeafSystem.process(level, x, z, r);
+            });
+        }
+    }
+
+    /** Extra wind passes per regular column: none in a breeze, about 4 in a full gale. */
+    private static float stormPasses(SeasonsConfig cfg) {
+        float s = com.mcseasons.season.SeasonClock.windStrength();
+        return Math.max(0f, s - 0.35f) * 6f * cfg.stormWind;
     }
 
     static void processColumn(ServerLevel level, int x, int z, RandomSource r, SeasonsConfig cfg) {
@@ -51,6 +68,8 @@ public final class WorldSim {
         if (!JOBS.isEmpty()) SnowReactor.runInternal(() -> runJobs(level));
         SnowReactor.tick(level.getGameTime());
         PlayerClimate.tick(level);
+        Thermal.tick(level);
+        Heatmap.tick(level);
         WindTransport.resetBudget();
         SnowReactor.runInternal(() -> Runoff.tick(level));
         SnowReactor.runInternal(() -> WaterSim.tick(level));

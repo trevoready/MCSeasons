@@ -30,6 +30,16 @@ public class SeasonsMod implements ModInitializer {
         ModParticles.init();
 
         PayloadTypeRegistry.playS2C().register(SeasonSyncPayload.TYPE, SeasonSyncPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.mcseasons.net.TemperaturePayload.TYPE, com.mcseasons.net.TemperaturePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.mcseasons.net.HeatmapPayload.TYPE, com.mcseasons.net.HeatmapPayload.CODEC);
+        // Grazing animals look for shade on hot afternoons (goals aren't saved, so add it on every load).
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof net.minecraft.world.entity.animal.Cow || entity instanceof net.minecraft.world.entity.animal.Sheep
+                    || entity instanceof net.minecraft.world.entity.animal.Pig || entity instanceof net.minecraft.world.entity.animal.horse.AbstractHorse) {
+                net.minecraft.world.entity.PathfinderMob mob = (net.minecraft.world.entity.PathfinderMob) entity;
+                ((com.mcseasons.mixin.MobAccessor) mob).mcseasons$goals().addGoal(4, new com.mcseasons.world.SeekShadeGoal(mob, 1.0));
+            }
+        });
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, env) -> SeasonsCommand.register(dispatcher));
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -49,6 +59,8 @@ public class SeasonsMod implements ModInitializer {
             StructureLoad.clear();
             com.mcseasons.world.SnowReactor.clear();
             PlayerClimate.clear();
+            com.mcseasons.world.Thermal.clear();
+            com.mcseasons.world.Heatmap.clear();
             com.mcseasons.world.LeafSystem.clear();
             com.mcseasons.world.WorldSim.clearJobs();
         });

@@ -30,6 +30,9 @@ public final class SeasonTags {
     /** Hot blocks that melt snow around them and keep it from settling (torches, fire, lava, furnaces...). */
     public static final TagKey<Block> HEAT_SOURCES = tag("heat_sources");
 
+    /** Blocks that carry heat a long way (copper): a row of it from a lava pit keeps a path clear of snow. */
+    public static final TagKey<Block> CONDUCTS_HEAT = tag("conducts_heat");
+
     private static TagKey<Block> tag(String name) {
         return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(SeasonsMod.MOD_ID, name));
     }

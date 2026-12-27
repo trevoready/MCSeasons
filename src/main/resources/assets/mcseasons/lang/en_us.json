@@ -15,5 +15,7 @@
   "item.mcseasons.wood_preservative.already": "Already treated",
   "block.mcseasons.treated_door": "Treated Door",
   "block.mcseasons.treated_trapdoor": "Treated Trapdoor",
-  "block.mcseasons.treated_fence_gate": "Treated Fence Gate"
+  "block.mcseasons.treated_fence_gate": "Treated Fence Gate",
+  "death.attack.mcseasons.smoke": "%1$s choked on campfire smoke",
+  "death.attack.mcseasons.smoke.player": "%1$s choked on campfire smoke while fighting %2$s"
 }

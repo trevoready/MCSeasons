@@ -34,4 +34,16 @@ public final class WindField {
     public static float heightFactor(double heightAboveGround) {
         return Mth.clamp(0.35f + 0.3f * (float) Math.log1p(Math.max(0, heightAboveGround)), 0.3f, 1.25f);
     }
+
+    /**
+     * How much more a gust moves than a breeze. Wind force goes with the square of speed and
+     * blown snow and leaves with about its cube, so a gale does many times a breeze's work:
+     * 1 at or below {@code calm}, rising steeply above it. Scaled by the stormWind setting.
+     */
+    public static float stormFactor(float push, float calm) {
+        float scale = com.mcseasons.config.SeasonsConfig.get().stormWind;
+        if (push <= calm || scale <= 0f) return 1f;
+        float x = push / calm;
+        return Math.min(12f, 1f + (x * x * x - 1f) * 0.35f * scale);
+    }
 }

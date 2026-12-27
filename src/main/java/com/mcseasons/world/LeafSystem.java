@@ -58,30 +58,36 @@ public final class LeafSystem {
         if (LeafSpecies.isLeaves(top) && !(top.hasProperty(LeavesBlock.PERSISTENT) && top.getValue(LeavesBlock.PERSISTENT))) {
             LeafSpecies species = LeafSpecies.of(top);
             if (species.goesBare()) {
-                canopy(level, x, topY, z, species, r);
+                canopy(level, x, topY, z, species, r, stormStrip(s * gust));
                 if (SeasonProps.isBare(level.getBlockState(new BlockPos(x, topY, z)))) return;
             }
-            float rate = species.shedRate(topY) * SeasonsConfig.get().leafRate * (0.4f + s * gust * 1.4f);
+            float storm = WindField.stormFactor(s * gust, 0.5f);
+            float rate = species.shedRate(topY) * SeasonsConfig.get().leafRate * (0.4f + s * gust * 1.4f) * storm;
             if (r.nextFloat() < rate) {
                 level.sendParticles(ModParticles.FALLING_LEAF, x + 0.5, topY - 0.3, z + 0.5, 2 + r.nextInt(3), 0.4, 0.2, 0.4, 0);
                 // Evergreens drop a trickle of old leaves; deciduous litter comes from going bare (below).
                 boolean petals = species == LeafSpecies.CHERRY && SeasonClock.season() == com.mcseasons.season.Season.SPRING;
-                if ((!species.goesBare() || petals) && r.nextFloat() < 0.3f && WindTransport.budget()) {
-                    release(level, x, topY - r.nextInt(2), z, species.colorNow(topY), r);
+                if (!species.goesBare() || petals) {
+                    // A gale tears off far more than a breeze, green ones too.
+                    int n = r.nextFloat() < Math.min(1f, 0.3f * storm) ? 1 + (int) Math.min(3f, (storm - 1f) * 0.5f) : 0;
+                    for (int i = 0; i < n && WindTransport.budget(); i++) {
+                        release(level, x, topY - r.nextInt(2), z, species.colorNow(topY), r);
+                    }
                 }
             }
             return;
         }
 
-        // 2. Gusts scour dry piles that aren't sheltered.
-        if (s < 0.05f || wet(level)) return;
+        // 2. Gusts scour piles that aren't sheltered. Wet leaves stick, but a gale still moves them.
+        if (s < 0.05f) return;
+        float thr = tumbleThreshold(level);
         int g = groundY(level, x, z);
         BlockPos pilePos = topPile(level, x, g, z);
         if (pilePos == null) return;
         float push = groundPush(level, x, z, g, s, gust);
-        if (push <= TUMBLE_THRESHOLD + 0.02f || r.nextFloat() > (push - TUMBLE_THRESHOLD) * 3f) return;
+        if (push <= thr + 0.02f || r.nextFloat() > (push - thr) * 3f) return;
         if (trapped(level, x, z, g)) return;
-        int n = push > 0.4f ? 2 : 1;
+        int n = Math.min(5, Math.max(push > 0.4f ? 2 : 1, (int) WindField.stormFactor(push, thr + 0.1f)));
         for (int i = 0; i < n && WindTransport.budget(); i++) {
             BlockState pile = level.getBlockState(pilePos);
             if (!pile.is(ModBlocks.LEAF_PILE)) break;
@@ -98,7 +104,8 @@ public final class LeafSystem {
      * Each block that drops its leaves can leave one layer of litter: a tree's litter is limited
      * by its leaves, not by how long autumn lasts.
      */
-    private static void canopy(ServerLevel level, int x, int topY, int z, LeafSpecies species, RandomSource r) {
+    private static void canopy(ServerLevel level, int x, int topY, int z, LeafSpecies species, RandomSource r, float strip) {
+        boolean autumn = SeasonClock.season() == com.mcseasons.season.Season.AUTUMN;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         int gap = 0;
         for (int y = topY; y > topY - 12 && gap < 3; y--) {
@@ -112,8 +119,9 @@ public final class LeafSystem {
             float threshold = (Mth.getSeed(x, y, z) >>> 40 & 0xFFFF) / 65536f;
             // Cherries flower in early spring, on the branch, before anything else is green.
             boolean blooming = species == LeafSpecies.CHERRY && SeasonClock.season() == com.mcseasons.season.Season.SPRING;
-            boolean bare = !blooming && threshold < SeasonClock.shedFraction(y);
+            boolean bare = !blooming && threshold < SeasonClock.shedFraction(y) + strip;
             if (bare == s.getValue(SeasonProps.BARE)) continue;
+            if (!bare && autumn) continue; // a storm stripped it: the leaves don't grow back until spring
             level.setBlock(m, s.setValue(SeasonProps.BARE, bare), Block.UPDATE_CLIENTS);
             if (bare) {
                 level.sendParticles(ModParticles.FALLING_LEAF, x + 0.5, y - 0.3, z + 0.5, 3, 0.4, 0.2, 0.4, 0);
@@ -122,6 +130,20 @@ public final class LeafSystem {
                 }
             }
         }
+    }
+
+    /**
+     * How far a storm in autumn strips a canopy ahead of the season: the share of leaf blocks it
+     * brings down early. Nothing in a breeze, up to about a third of the turning leaves in a gale.
+     */
+    private static float stormStrip(float push) {
+        if (SeasonClock.season() != com.mcseasons.season.Season.AUTUMN) return 0f;
+        return 0.35f * Mth.clamp((push - 0.55f) * SeasonsConfig.get().stormWind, 0f, 1f);
+    }
+
+    /** Push needed to move a leaf on the ground: wet leaves stick, so only a gale moves them. */
+    private static float tumbleThreshold(ServerLevel level) {
+        return wet(level) ? TUMBLE_THRESHOLD * 2.5f : TUMBLE_THRESHOLD;
     }
 
     /** Whether leaves are wet: during rain and for two minutes after. Wet leaves stick. */
@@ -191,7 +213,8 @@ public final class LeafSystem {
     /** A leaf on the ground skitters downwind until something stops it, then settles. */
     static void tumble(ServerLevel level, int x, int z, LeafColor color, RandomSource r, int maxSteps, boolean leaveStart) {
         float s = SeasonClock.windStrength();
-        if (s < 0.05f || wet(level)) maxSteps = leaveStart ? 1 : 0;
+        float thr = tumbleThreshold(level);
+        if (s < 0.05f) maxSteps = leaveStart ? 1 : 0;
         double ang = Mth.atan2(SeasonClock.windZ, SeasonClock.windX) + r.nextGaussian() * 0.3;
         double dx = Math.cos(ang), dz = Math.sin(ang);
         double fx = x + 0.5, fz = z + 0.5;
@@ -207,7 +230,7 @@ public final class LeafSystem {
             if (moved || !leaveStart) {
                 if (trapped(level, cx, cz, g)) break;
                 float gust = WindField.gust(cx, cz, time, SeasonClock.windX, SeasonClock.windZ, SeasonClock.storm);
-                if (groundPush(level, cx, cz, g, s, gust) < TUMBLE_THRESHOLD) break; // a lull, or calm air in the lee
+                if (groundPush(level, cx, cz, g, s, gust) < thr) break; // a lull, or calm air in the lee
             }
             fx += dx * 0.7;
             fz += dz * 0.7;

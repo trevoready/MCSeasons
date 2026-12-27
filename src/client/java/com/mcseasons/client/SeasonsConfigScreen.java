@@ -129,6 +129,9 @@ public final class SeasonsConfigScreen {
         wind.addEntry(bool(e, "Wind drifts", c.windDrifts, d.windDrifts, "Wind moves snow off open ground into drifts behind walls.", v -> c.windDrifts = v));
         wind.addEntry(e.startFloatField(t("Leaf fall rate"), c.leafRate).setDefaultValue(d.leafRate).setMin(0).setMax(10)
                 .setSaveConsumer(v -> c.leafRate = v).build());
+        wind.addEntry(e.startFloatField(t("Storm wind strength"), c.stormWind).setDefaultValue(d.stormWind).setMin(0).setMax(3)
+                .setTooltip(t("How hard storms move snow and leaves and drive fire. 1 = realistic (gales strip trees and drift snow in sheets), 0 = no stronger than a breeze. Above 1 costs more CPU."))
+                .setSaveConsumer(v -> c.stormWind = v).build());
 
         // --- Water ---
         ConfigCategory water = b.getOrCreateCategory(t("Water"));
@@ -162,6 +165,7 @@ public final class SeasonsConfigScreen {
 
         // --- Fire & survival ---
         ConfigCategory survival = b.getOrCreateCategory(t("Fire & Survival"));
+        survival.addEntry(bool(e, "Wind drives fire", c.windFire, d.windFire, "Fire races downwind, barely creeps upwind, and gales throw embers ahead of it.", v -> c.windFire = v));
         survival.addEntry(bool(e, "Wildfires", c.wildfires, d.wildfires, "Dry lightning; fire runs downwind until it reaches water.", v -> c.wildfires = v));
         survival.addEntry(bool(e, "Blizzard damage", c.blizzardDamage, d.blizzardDamage, "Exposed players freeze in blizzards.", v -> c.blizzardDamage = v));
         survival.addEntry(e.startFloatField(t("Blizzard hunger multiplier"), c.blizzardHungerMultiplier).setDefaultValue(d.blizzardHungerMultiplier)
@@ -170,11 +174,38 @@ public final class SeasonsConfigScreen {
         survival.addEntry(e.startIntSlider(t("Greenhouse light level"), c.greenhouseLight, 0, 15).setDefaultValue(d.greenhouseLight)
                 .setSaveConsumer(v -> c.greenhouseLight = v).build());
 
+        // --- Temperature ---
+        ConfigCategory heat = b.getOrCreateCategory(t("Temperature"));
+        heat.addEntry(bool(e, "Temperature", c.temperature, d.temperature,
+                "Fires, furnaces and lava heat rooms and conduct through blocks; snow melts off heated roofs.", v -> c.temperature = v));
+        heat.addEntry(bool(e, "Campfire smoke", c.smoke, d.smoke, "Smoke fills a closed room from the ceiling down; a chimney lets it out.", v -> c.smoke = v));
+        heat.addEntry(bool(e, "Smoke hurts", c.smokeDamage, d.smokeDamage, "Breathing thick smoke costs half a heart every two seconds.", v -> c.smokeDamage = v));
+        heat.addEntry(bool(e, "Lava makes glass", c.lavaGlass, d.lavaGlass, "Sand touching lava fuses into glass.", v -> c.lavaGlass = v));
+        heat.addEntry(bool(e, "Mobs feel the weather", c.mobTemperature, d.mobTemperature,
+                "Skeletons in a blizzard freeze into strays; zombies in desert sun dry into husks.", v -> c.mobTemperature = v));
+        heat.addEntry(bool(e, "Animals seek shade", c.animalsSeekShade, d.animalsSeekShade, "On hot afternoons the herd stands under a tree.", v -> c.animalsSeekShade = v));
+        heat.addEntry(e.startFloatField(t("Freezing temperature (C)"), c.freezingTemperature).setDefaultValue(d.freezingTemperature)
+                .setMin(-80).setMax(20).setTooltip(t("Out in the open below this, you freeze even without a blizzard. Leather armour protects."))
+                .setSaveConsumer(v -> c.freezingTemperature = v).build());
+        heat.addEntry(e.startFloatField(t("Husk temperature (C)"), c.huskTemperature).setDefaultValue(d.huskTemperature)
+                .setMin(-20).setMax(100).setSaveConsumer(v -> c.huskTemperature = v).build());
+        heat.addEntry(e.startFloatField(t("Shade temperature (C)"), c.shadeTemperature).setDefaultValue(d.shadeTemperature)
+                .setMin(-20).setMax(100).setSaveConsumer(v -> c.shadeTemperature = v).build());
+        heat.addEntry(e.startIntField(t("Heat blocks per tick"), c.heatCellsPerTick).setDefaultValue(d.heatCellsPerTick).setMin(0).setMax(100_000)
+                .setTooltip(t("Performance: how fast heat spreads through blocks.")).setSaveConsumer(v -> c.heatCellsPerTick = v).build());
+        heat.addEntry(e.startIntField(t("Max heat blocks"), c.maxHeatCells).setDefaultValue(d.maxHeatCells).setMin(0).setMax(1_000_000)
+                .setSaveConsumer(v -> c.maxHeatCells = v).build());
+
         // --- Visuals (client) ---
         ConfigCategory visuals = b.getOrCreateCategory(t("Visuals"));
         visuals.addEntry(bool(e, "Seasonal colours", c.seasonalColors, d.seasonalColors, "Leaves turn in autumn, grass yellows in drought.", v -> c.seasonalColors = v));
         visuals.addEntry(bool(e, "Slanted rain & snow", c.slantedPrecipitation, d.slantedPrecipitation, "Precipitation leans with the wind.", v -> c.slantedPrecipitation = v));
         visuals.addEntry(bool(e, "Wind particles", c.windParticles, d.windParticles, "Blowing leaves and blowing snow.", v -> c.windParticles = v));
+        visuals.addEntry(e.startEnumSelector(t("Temperature unit"), SeasonsConfig.TemperatureUnit.class, c.temperatureUnit)
+                .setDefaultValue(d.temperatureUnit).setSaveConsumer(v -> c.temperatureUnit = v).build());
+        visuals.addEntry(bool(e, "Temperature display", c.temperatureHud, d.temperatureHud, "Season, day and the temperature where you stand.", v -> c.temperatureHud = v));
+        visuals.addEntry(bool(e, "Hot stone glows", c.heatTint, d.heatTint, "Stone next to lava turns a little red.", v -> c.heatTint = v));
+        visuals.addEntry(bool(e, "Thermals", c.thermals, d.thermals, "Hot ground lifts a gliding elytra, cold ground sinks it.", v -> c.thermals = v));
 
         // --- Performance ---
         ConfigCategory perf = b.getOrCreateCategory(t("Performance"));

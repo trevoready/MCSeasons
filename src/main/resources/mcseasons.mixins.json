@@ -14,12 +14,16 @@
     "FlowingFluidInvoker",
     "FlowingFluidMixin",
     "IceBlockMixin",
+    "LavaFluidMixin",
     "LeavesBlockMixin",
     "LevelChunkMixin",
+    "MobAccessor",
     "PlayerMixin",
     "SaplingBlockMixin",
     "ServerLevelMixin",
-    "SnowballMixin"
+    "SkeletonMixin",
+    "SnowballMixin",
+    "ZombieMixin"
   ],
   "injectors": {
     "defaultRequire": 1

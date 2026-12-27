@@ -12,6 +12,7 @@ import net.minecraft.tags.FluidTags;
 import com.mcseasons.season.SeasonState;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,9 +27,12 @@ public final class FireSystem {
     private FireSystem() {}
 
     public static void onFireTick(ServerLevel level, BlockPos pos, RandomSource r) {
-        if (!SeasonsConfig.get().wildfires || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
         if (!level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOFIRETICK)) return; // fire spread is off
         if (level.isRainingAt(pos)) return;
+        SeasonsConfig cfg = SeasonsConfig.get();
+        if (cfg.windFire) embers(level, pos, r);
+        if (!cfg.wildfires) return;
         float dryness = dryness(level, pos);
         if (dryness <= 0.05f) return;
 
@@ -37,13 +41,14 @@ public final class FireSystem {
             level.setBlockAndUpdate(below, ModBlocks.BURNED_SOIL.defaultBlockState());
         }
 
-        float s = SeasonClock.windStrength();
+        float s = windAt(level, pos);
+        float storm = com.mcseasons.weather.WindField.stormFactor(s, 0.45f);
         // Crown fire: in very dry, windy weather flames leap through the treetops downwind.
-        if (dryness > 0.8f && s > 0.25f && r.nextFloat() < 0.25f * (dryness - 0.6f) * (0.5f + s)) crownJump(level, pos, s, r);
-        if (s < 0.05f || r.nextFloat() > 0.3f * dryness * (0.3f + s)) return;
+        if (dryness > 0.8f && s > 0.25f && r.nextFloat() < 0.25f * (dryness - 0.6f) * (0.5f + s) * storm) crownJump(level, pos, s, r);
+        if (s < 0.05f || r.nextFloat() > 0.3f * dryness * (0.3f + s) * storm) return;
 
-        double ang = Mth.atan2(SeasonClock.windZ, SeasonClock.windX) + (r.nextFloat() - 0.5f) * 1.2f;
-        int dist = 1 + (s > 0.6f && r.nextBoolean() ? 1 : 0);
+        double ang = Mth.atan2(SeasonClock.windZ, SeasonClock.windX) + (r.nextFloat() - 0.5f) * (s > 0.6f ? 0.7f : 1.2f);
+        int dist = 1 + (s > 0.6f && r.nextBoolean() ? 1 : 0) + (s > 1.0f && r.nextBoolean() ? 1 : 0);
         int tx = pos.getX() + (int) Math.round(Math.cos(ang) * dist);
         int tz = pos.getZ() + (int) Math.round(Math.sin(ang) * dist);
         if (tx == pos.getX() && tz == pos.getZ()) return;
@@ -60,6 +65,72 @@ public final class FireSystem {
             level.setBlockAndUpdate(t, BaseFireBlock.getState(level, t));
             return;
         }
+    }
+
+    /** Wind speed at a fire, with the gust passing over it. */
+    private static float windAt(ServerLevel level, BlockPos pos) {
+        float s = SeasonClock.windStrength();
+        if (s < 0.01f) return 0f;
+        return s * com.mcseasons.weather.WindField.gust(pos.getX(), pos.getZ(), level.getGameTime(),
+                SeasonClock.windX, SeasonClock.windZ, SeasonClock.storm);
+    }
+
+    private static boolean windSteersFire(Level level) {
+        return SeasonsConfig.get().windFire && level.dimension() == Level.OVERWORLD;
+    }
+
+    /**
+     * How much more readily fire at {@code from} spreads to {@code to} than in still air: up to
+     * about 1 + 4x the wind speed straight downwind, down to a twentieth straight upwind.
+     * Straight up and down is unchanged (flames always rise).
+     */
+    public static float windFactor(Level level, BlockPos from, BlockPos to) {
+        if (!windSteersFire(level) || !(level instanceof ServerLevel sl)) return 1f;
+        float s = windAt(sl, from) * SeasonsConfig.get().stormWind;
+        if (s < 0.05f) return 1f;
+        int dx = to.getX() - from.getX(), dz = to.getZ() - from.getZ();
+        if (dx == 0 && dz == 0) return 1f;
+        double w = Math.sqrt(SeasonClock.windX * SeasonClock.windX + SeasonClock.windZ * SeasonClock.windZ);
+        double cos = (dx * SeasonClock.windX + dz * SeasonClock.windZ) / (w * Math.sqrt(dx * dx + dz * dz));
+        if (cos >= 0) return (float) (1 + cos * 4 * s);
+        return (float) Math.max(0.05, 1 + cos * 1.6 * s);
+    }
+
+    /** How much faster fire ticks in wind: 1 in still air, about 2 in a gale. */
+    public static float windSpeedup(Level level, BlockPos pos) {
+        if (!windSteersFire(level) || !(level instanceof ServerLevel sl)) return 1f;
+        return 1f + Mth.clamp(windAt(sl, pos) * SeasonsConfig.get().stormWind, 0f, 1.5f);
+    }
+
+    /**
+     * Embers: a strong wind lifts burning fragments off the fire and drops them several blocks
+     * downwind, starting spot fires ahead of the front on anything that burns (and on dry grass).
+     * Dryness makes it likelier, but even in a damp season a gale carries embers.
+     */
+    private static void embers(ServerLevel level, BlockPos pos, RandomSource r) {
+        float push = windAt(level, pos) * SeasonsConfig.get().stormWind;
+        if (push < 0.35f) return;
+        float dry = dryness(level, pos);
+        if (r.nextFloat() > 0.15f * (push - 0.3f) * (0.3f + dry)) return;
+        double ang = Mth.atan2(SeasonClock.windZ, SeasonClock.windX) + r.nextGaussian() * 0.35;
+        int dist = 2 + r.nextInt(1 + (int) Math.min(8, push * 6));
+        BlockPos t = pos.offset((int) Math.round(Math.cos(ang) * dist), r.nextInt(3) - 1, (int) Math.round(Math.sin(ang) * dist));
+        if (!level.isLoaded(t)) return;
+        for (int i = 0; i < 4 && level.getBlockState(t.below()).isAir(); i++) t = t.below(); // drifts down onto something
+        BlockState at = level.getBlockState(t);
+        if (!(at.isAir() || at.canBeReplaced()) || !at.getFluidState().isEmpty() || level.isRainingAt(t)) return;
+        if (!BaseFireBlock.canBePlacedAt(level, t, Direction.UP)) return;
+        boolean fuel = false;
+        for (Direction d : Direction.values()) {
+            if (level.getBlockState(t.relative(d)).ignitedByLava()) { fuel = true; break; }
+        }
+        // Dry grassland catches too (only when wildfires are on).
+        if (!fuel && SeasonsConfig.get().wildfires && level.getBlockState(t.below()).is(SeasonTags.SCORCHABLE)) {
+            fuel = !touchesWater(level, t.below()) && r.nextFloat() < dryness(level, t);
+        }
+        if (!fuel) return;
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.LAVA, t.getX() + 0.5, t.getY() + 0.3, t.getZ() + 0.5, 2, 0.2, 0.1, 0.2, 0);
+        level.setBlockAndUpdate(t, BaseFireBlock.getState(level, t));
     }
 
     /** Sets a burnable block (leaves, logs) 2-4 blocks downwind and up to 3 up alight. */

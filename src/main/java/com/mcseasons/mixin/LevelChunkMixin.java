@@ -21,6 +21,9 @@ public abstract class LevelChunkMixin {
     @Inject(method = "setBlockState", at = @At("RETURN"))
     private void mcseasons$snowReact(BlockPos pos, BlockState state, boolean moved, CallbackInfoReturnable<BlockState> cir) {
         BlockState old = cir.getReturnValue();
-        if (old != null && level instanceof ServerLevel server) SnowReactor.onBlockChanged(server, pos, old, state);
+        if (old != null && level instanceof ServerLevel server) {
+            SnowReactor.onBlockChanged(server, pos, old, state);
+            com.mcseasons.world.Thermal.onBlockChanged(server, pos, old, state);
+        }
     }
 }

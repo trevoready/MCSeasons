@@ -54,6 +54,8 @@ public final class SeasonsCommand {
                 .then(Commands.literal("simulate").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("columns", IntegerArgumentType.integer(1, 2_000_000))
                                 .executes(SeasonsCommand::simulate)))
+                .then(Commands.literal("temperature").executes(SeasonsCommand::temperature))
+                .then(Commands.literal("heatmap").requires(s -> s.hasPermission(2)).executes(SeasonsCommand::heatmap))
                 .then(Commands.literal("snowstats").requires(s -> s.hasPermission(2)).executes(SeasonsCommand::snowStats))
                 .then(Commands.literal("profile").requires(s -> s.hasPermission(2)).executes(SeasonsCommand::profile))
                 .then(Commands.literal("config").requires(s -> s.hasPermission(2))
@@ -87,11 +89,36 @@ public final class SeasonsCommand {
         say(c, "Flooded blocks " + st.flooded.size() + ", dried blocks " + st.dried.size());
         say(c, com.mcseasons.world.Runoff.stats(c.getSource().getLevel()));
         say(c, com.mcseasons.world.WoodRot.stats(c.getSource().getLevel()));
+        if (SeasonsConfig.get().temperature) {
+            net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(c.getSource().getPosition());
+            say(c, "Air temperature " + com.mcseasons.world.Temperature.format(
+                    com.mcseasons.world.Temperature.felt(c.getSource().getLevel(), at)) + "; " + com.mcseasons.world.Thermal.stats());
+        }
         if (com.mcseasons.world.WaterSim.enabled()) {
             say(c, com.mcseasons.world.WaterSim.stats());
             net.minecraft.core.BlockPos here = net.minecraft.core.BlockPos.containing(c.getSource().getPosition());
             say(c, com.mcseasons.world.Groundwater.stats(c.getSource().getLevel(), here.getX(), here.getZ()));
         }
+        return 1;
+    }
+
+    private static int temperature(CommandContext<CommandSourceStack> c) {
+        ServerLevel level = c.getSource().getLevel();
+        net.minecraft.core.BlockPos here = net.minecraft.core.BlockPos.containing(c.getSource().getPosition());
+        float amb = com.mcseasons.world.Temperature.ambient(level, here.above());
+        float felt = com.mcseasons.world.Temperature.felt(level, here);
+        say(c, String.format(Locale.ROOT, "Air here §6%s§r (outdoors in the shade %s)",
+                com.mcseasons.world.Temperature.format(felt), com.mcseasons.world.Temperature.format(amb)));
+        say(c, com.mcseasons.world.Thermal.describe(level, here.above()));
+        if (com.mcseasons.world.Thermal.smoky(level, here.above())) say(c, "§7Thick smoke: it needs a chimney or an opening up high.");
+        say(c, com.mcseasons.world.Thermal.stats());
+        return 1;
+    }
+
+    private static int heatmap(CommandContext<CommandSourceStack> c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        boolean on = com.mcseasons.world.Heatmap.toggle(c.getSource().getPlayerOrException());
+        say(c, on ? "Heat map on: temperatures of a slice through what you look at. Run again to turn it off."
+                : "Heat map off.");
         return 1;
     }
 

@@ -17,6 +17,9 @@ public final class WindTransport {
     }
 
     public static boolean budget() {
-        return carriesThisTick++ < SeasonsConfig.get().maxWindCarriesPerTick;
+        // Storms get extra room: a gale moves several times what a breeze does.
+        SeasonsConfig cfg = SeasonsConfig.get();
+        float boost = 1f + 3f * com.mcseasons.season.SeasonClock.storm * cfg.stormWind;
+        return carriesThisTick++ < cfg.maxWindCarriesPerTick * boost;
     }
 }

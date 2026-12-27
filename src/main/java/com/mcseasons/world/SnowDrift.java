@@ -62,11 +62,20 @@ public final class SnowDrift {
         if (push < thr + 0.02f || r.nextFloat() > (push - thr) * 2.5f) return false;
         if (hollow(level, x, z, c.surface())) return false;
         if (!WindTransport.budget()) return false;
-        int removed = c.removeLayers(level, push > thr + 0.3f ? 2 : 1);
+        // Blown snow goes with about the cube of wind speed: a blizzard strips open ground in sheets.
+        float storm = WindField.stormFactor(push, thr + 0.1f);
+        int want = Math.min(6, Math.max(push > thr + 0.3f ? 2 : 1, Math.round(storm)));
+        int removed = c.removeLayers(level, want);
         if (removed <= 0) return false;
-        level.sendParticles(ModParticles.BLOWING_SNOW, x + 0.5, c.surfaceBlockY() + 0.2, z + 0.5, 4 + removed * 2, 0.4, 0.05, 0.4, 0);
+        level.sendParticles(ModParticles.BLOWING_SNOW, x + 0.5, c.surfaceBlockY() + 0.2, z + 0.5, 4 + removed * 3, 0.5, 0.1, 0.5, 0);
+        // The stronger the wind, the more of it is lifted into the air instead of bouncing along.
+        float suspend = push > 0.4f ? Mth.clamp((push - 0.4f) * 2.5f, 0.3f, 0.85f) : 0f;
         for (int i = 0; i < removed; i++) {
-            if (push > 0.45f && r.nextFloat() < 0.5f) fly(level, x, z, c.surface() / 8.0 + 2.5, r); // suspended in the gale
+            if (i > 0 && !WindTransport.budget()) {
+                deposit(level, x, z, r); // out of budget: put it back rather than lose it
+                continue;
+            }
+            if (r.nextFloat() < suspend) fly(level, x, z, c.surface() / 8.0 + 1.5 + r.nextFloat() * 3, r); // suspended in the gale
             else saltate(level, x, z, r, 3 + (int) (push * 20), true);
         }
         return true;

@@ -1,7 +1,8 @@
 # MC Seasons (Fabric 1.21.1)
 
 Seasons with weather that changes the world: wind-blown leaves, snow that loads roofs and slides
-into avalanches, rivers that flood and dry up, ice that forms from the shore in, and wildfires that run with the wind.
+into avalanches, rivers that flood and dry up, ice that forms from the shore in, wildfires that run with the wind,
+and temperature: rooms that hold heat, roofs that melt from below, and heat that moves through blocks.
 
 ## What each season does
 
@@ -11,6 +12,7 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - Every species behaves differently: birch and acacia go gold, oak orange, dark oak deep red, vines crimson. Spruce and azalea stay green, jungle and mangrove shed only a trickle all year, and cherry trees drop pink petals in early spring.
 - Trees shed once their leaves have turned, so the high trees go bare first, and the last ones let go late in autumn.
 - The wind is gusty: gust fronts roll across the land downwind, so trees shed in waves and leaf piles lift in bursts. Wind is weaker near the ground.
+- **Storms do far more than breezes.** Moved snow and leaves go with about the cube of wind speed, so a gale strips open ground in sheets, lifts much of it into the air, and tears leaves off trees (in autumn it can bring down a third of a turning canopy early; those leaves stay down until spring). Wet leaves stick in rain, but a gale still moves them. Storms get extra wind-only passes over every loaded chunk.
 - A leaf's path is simulated:
   - **Flight:** it falls about 1.2 blocks per second while the wind carries it. Leaves from tall trees and in strong gusts go further.
   - **Walls:** a leaf that flies into a wall drops at its foot. A leaf skimming over a wall is pulled down by the calm, swirling air behind it, which reaches about three times the wall's height.
@@ -62,7 +64,7 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - Deep snow packs down under its own weight. Packing squeezes out air, not water, so an old settled snowpack gives up more meltwater per layer than fresh snow.
 - Roofs and ledges drip as their snow melts: off the underside of overhangs and over the lip of every edge (client particles).
 - **Snowmelt runoff.** Every melted layer of snow becomes meltwater (`meltwaterPerLayer`: fresh snow is about 10:1 snow to water, so a block of snow melts to a tenth of a block of water) that runs downhill along the ground, under the snowpack, off roofs and down mountainsides:
-  - **Streams:** runoff moves as water particles, a block at a time. Particles that meet merge, so water gathers in gullies. Wherever enough is passing it shows: a little water as a thin line narrower than a block (a strip on the ground that follows the stream's path, and a thin sheet running down the face of a drop), wider the more water there is. From half a block's worth it fills the block's width and gets deeper instead, with thicker sheets down drops. All of it is drawn as water parts, never vanilla flowing water. Vanilla doesn't spread simulated water (the simulation moves it itself), and vanilla flowing water fed by simulated water dries up, so the two never fight over the same blocks. Water heights are exact: whatever a water cell holds above its whole blocks shows as a flat layer of water at its real height (in sixteenths), so films after rain, puddles, drying ponds and slightly risen lakes are all visible, and the water below joins it without a seam. Never source blocks. A couple of seconds after the water stops coming, the flowing blocks are gone. On the way, soil and sand soak some up and dry weather evaporates some.
+  - **Streams:** runoff moves as water particles, a block at a time. Particles that meet merge, so water gathers in gullies. Wherever enough is passing it shows: a little water as a thin line narrower than a block (a strip on the ground that follows the stream's path, and a thin sheet running down the face of a drop), wider the more water there is. From half a block's worth it fills the block's width and gets deeper instead, with thicker sheets down drops. All of it is drawn as water parts, never vanilla flowing water. Vanilla doesn't spread simulated water (the simulation moves it itself), and vanilla flowing water fed by simulated water dries up, so the two never fight over the same blocks. Water heights are exact: whatever a water cell holds above its whole blocks shows as a flat layer of water at its real height (in sixteenths), so films after rain, puddles, drying ponds and slightly risen lakes are all visible, and the water below joins it without a seam. Where neighbouring water stands at a different level, the top slopes between them (corner heights averaged, as vanilla does), and at the brink of a drop it thins to about 60% of its depth as it pours over, instead of standing as a wall. Never source blocks. A couple of seconds after the water stops coming, the flowing blocks are gone. On the way, soil and sand soak some up and dry weather evaporates some.
   - **Valleys and hollows** fill from the bottom up into ponds. When a pond is full it spills over its lowest edge and the water runs on downhill, so chains of hollows fill one after another. Avalanche piles in hollows melt into ponds this way.
   - **Rivers and lakes** that meltwater reaches rise by up to `maxRiverRise` blocks and flood their banks. Water reaching the sea is gone. Anything left over soaks in and raises the water balance, so rivers everywhere rise in a big melt.
   - **Drainage:** raised water drains away downstream, faster the higher it stands, rain or shine. If the river connects to the sea it goes there. If not, it spills over the lowest point of the bank and runs on downhill as a new flood wave. A closed lake can only evaporate. Across the world, a high water balance also runs off faster the higher it is (`riverDrainRate`).
@@ -90,6 +92,7 @@ into avalanches, rivers that flood and dry up, ice that forms from the shore in,
 - Dry thunderstorms (wind and lightning, no rain) start fires; lightning catches best on the driest ground. Fire spreads downwind across grass and leaves **Burned Soil**, and stops when it reaches water or when it rains.
 - **Dryness is local.** How readily a spot burns depends on the season (summer worst, then autumn), the water balance, days since rain, the biome (savanna and badlands burn more, cold and jungle biomes less) and open sun. Snow, streams, ponds, floods or lakes within a few blocks make ground hard to light, so meltwater country stays green while dry hillsides burn.
 - **Crown fires:** in very dry, windy weather, flames leap 2–4 blocks downwind through the treetops, so forest fires outrun the ground fire.
+- **Wind drives every fire**, not just wildfires: blocks downwind catch and burn through up to about five times as readily, fire barely creeps upwind, and in a strong wind flames tick up to twice as fast. Gales throw embers 2–8 blocks ahead of the front, starting spot fires on anything that burns (and on dry grass), even in a damp season.
 - Burned Soil sprouts saplings by itself, spaced at least 4 blocks apart and of the local kind (acacia in savannas, spruce in taiga and cold biomes, jungle, cherry, and birch or oak elsewhere). Saplings on it grow several times faster, and it slowly turns back into grass.
 
 Storms of any season push players around in the open and can strip leaves off trees.
@@ -107,6 +110,19 @@ Storms of any season push players around in the open and can strip leaves off tr
 - **Infinite water:** out in the open, and anywhere next to water the simulation is moving, two water sources no longer make a third. Water the simulation has never touched under cover (indoors, in machines) keeps vanilla's infinite-water rule. `outdoorInfiniteWater` brings the rule back everywhere.
 - Only whole blocks of water show; part-blocks are kept as data. A block appears when its column holds about 5/8 of a block and goes below 3/8.
 - `NEAR_PLAYER` is the older, lighter mode: rivers rise and fall with the water balance, and meltwater makes temporary ponds.
+
+**Temperature**
+- **Every block has a temperature.** Outdoors it's the season's air (height and the time of day included, in °C: a plains summer is about 23, a desert about 37, a plains winter about −9, snowy plains in winter about −22). The Nether is 100 °C, which is why water never worked there. `/seasons temperature` tells you what it is where you stand.
+- **Rooms hold heat.** The air of an enclosed room is one zone: lit furnaces, campfires, fires, lava, lanterns, candles and torches heat it, and the heat leaks out through walls, floor, roof and openings by what they're built of. Wood and wool keep it in, stone and glass let more out, and an open door or window lets a lot out. Warm air rises, so the ceiling runs about twice the room's average and the floor stays near the outdoor cold. Glass counts as a roof.
+- **Bare roof, somebody's home.** The warm air under the ceiling heats the roof, and the roof melts its snow from below. Walk through a village in winter and you can tell who's home: a snowy roof means nobody, a bare one means somebody's cooking.
+- **Heat moves through blocks.** Heat conducts from block to block, each by its material. Stone next to lava gets hot and glows a little red, so you know where not to dig. Copper (the `#mcseasons:conducts_heat` tag) carries heat far: a row of copper from a lava pit to your door keeps the path clear of snow for about 20 blocks. Iron and gold conduct well too.
+- **Smoke needs a chimney.** A lit campfire in a closed room fills it with smoke from the ceiling down, until the smoke reaches the highest opening and spills out there. A chimney over the fire is the highest opening, so the room stays clear. Breathing thick smoke hurts (`smokeDamage`).
+- **Lava lakes lift an elytra.** Hot air rises off lava, fire and sun-baked sand and pushes a glider up, so a lava lake works as a free elevator. Cold air sinks: fly low over a frozen lake or a snowfield and you lose height.
+- **Magma keeps the sea open.** Water over magma (the whirlpool bubble columns it makes) never freezes, nor does the water for a couple of blocks around, so a strip of open sea follows the magma across frozen water, and ice that forms over it melts again.
+- **Lava makes glass.** Sand touching lava fuses into glass, so every lava pool in the desert sits in a glass bowl. Pour lava into a hole in the sand and its walls turn to glass within a few seconds.
+- **Mobs feel it.** Skeletons left out in a blizzard freeze into strays. Zombies in the hot sun (`huskTemperature`, 30 °C) dry into husks in about half a minute instead of burning, and husks don't burn. Around noon on a hot day (`shadeTemperature`, 24 °C) cows, sheep, pigs and horses walk into the shade and stand there until the heat passes, so the herd ends up under one tree.
+- **You freeze too.** Out in the open below `freezingTemperature` (−20 °C) you freeze even without a blizzard. A fire nearby or a warm room keeps it off, and so does leather armour, which is Minecraft's own rule.
+- **On screen:** the corner of the screen shows the season, the day and the temperature where you stand, with an arrow for which way it's going (`temperatureHud`, `temperatureUnit` for °F). `/seasons heatmap` shows the temperature of every block in a slice through what you're looking at, seen through walls.
 
 **Wind visuals (client)**
 - Rain and snow slant with the wind: the top of each streak sits upwind, and the angle grows with wind strength.
@@ -132,6 +148,8 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 | `slideDifferenceLayers` | 8 | Steepest slope cold powder holds, in layers per block (8 = 45°). Steeper piles slide |
 | `wetSlideDifferenceLayers` | 5 | The same for wet snow near melting (5 ≈ 30°) |
 | `slantedPrecipitation`, `windParticles` | true | Client visuals: rain and snow slant, blowing leaves and blowing snow |
+| `stormWind` | 1.0 | How hard storms move snow and leaves and drive fire (0–3). 1 = realistic, 0 = no stronger than a breeze; above 1 costs more CPU |
+| `windFire` | true | Wind steers fire: faster downwind, slower upwind, embers in gales |
 | `snowBlockGravity` | true | Snow blocks with nothing under them fall when something nearby changes |
 | `icicleMaxLength` | 3 | Longest an icicle grows, in blocks |
 | `meltRunoff` | true | Melting snow (and, in `NEAR_PLAYER`, rain) runs off as streams and fills valleys and river banks (off: it only raises the water balance) |
@@ -151,6 +169,18 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 | `woodRot` | true | Wood standing in water rots into Rotten Wood and crumbles |
 | `woodRotRate` | 1.0 | Rot speed. At 1, flooded planks rot through in about a day and a half of summer |
 | `structuralCollapse` | true | Parts of a building that lose their support fall (spans also count with `FULL_COLLAPSE`) |
+| `temperature` | true | Rooms hold heat, heat conducts through blocks, heated roofs shed their snow |
+| `temperatureUnit` | `CELSIUS` | Client: `CELSIUS` or `FAHRENHEIT` |
+| `heatCellsPerTick` | 4000 | Performance: blocks of the heat field updated per tick (how fast heat spreads) |
+| `maxHeatCells` | 60000 | Cap on blocks the heat field tracks |
+| `smoke`, `smokeDamage` | true | Campfire smoke fills closed rooms; breathing it hurts |
+| `lavaGlass` | true | Sand touching lava turns to glass |
+| `mobTemperature` | true | Blizzards freeze skeletons into strays; desert sun dries zombies into husks |
+| `animalsSeekShade` | true | Grazing animals stand in the shade on hot afternoons |
+| `freezingTemperature` | -20 | Exposed players freeze below this air temperature (°C), blizzard or not |
+| `huskTemperature` | 30 | Zombies dry into husks in sun at or above this (°C) |
+| `shadeTemperature` | 24 | Animals seek shade at midday at or above this (°C) |
+| `temperatureHud`, `heatTint`, `thermals` | true | Client: temperature display; stone next to lava glows; hot ground lifts an elytra |
 | `controlWeather`, `leaves`, `snowAccumulation`, `windDrifts`, `avalanches`, `ice`, `icicles`, `wildfires`, `blizzardDamage`, `winterDormancy`, `seasonalColors` | true | Turn individual features on or off |
 
 `/seasons config` lists every setting.
@@ -163,6 +193,8 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 - `/seasons water <-1..1>`: force a drought or a flood
 - `/seasons avalanche <layers>`: release one in front of you
 - `/seasons simulate <columns>`: fast-forward the world simulation around you. Big runs are spread over the following ticks (20 ms each) and report when done, so the server keeps running
+- `/seasons temperature` (anyone): the air temperature where you stand, the outdoor temperature, and the room you're in
+- `/seasons heatmap`: toggles an overlay of block temperatures through what you're looking at
 - `/seasons snowstats`: snow depth report around you (average and deepest columns, spikes)
 - `/seasons profile`: snow depth and surface height of the 40 columns downwind of you, to see the shape of a drift
 
@@ -179,3 +211,4 @@ Weather acts on every ticking chunk in the overworld, the same chunks vanilla ra
 Every water change it makes is recorded in world data (`SeasonState.flooded` / `dried` / `runoff` / `streams`), so floods recede and droughts end cleanly. Thin water lines are drawn with the bundled Microparts library (`../Microparts`, published to the local Maven repository with `./gradlew publishToMavenLocal` before building this mod). Snowmelt and rain runoff move downhill as water particles (`Runoff`), each a block every few ticks, a capped number of moves per tick. The flowing blocks they show are held in memory; vanilla's fluid ticks on them are postponed, so after a restart vanilla dries up any left over. Where raised water drains to is searched once per area and cached for two minutes. Rot progress (`SeasonState.rot`) and buried avalanche debris (`SeasonState.rubble`) are saved with the world. Debris is kept as data, not blocks, until its snow melts. Wood rot is checked by the same column simulation (`WoodRot`). Structural checks (`Collapse`) only run where rot or an avalanche removed something, a couple per tick, and give up on structures over 2048 blocks.
 Finite water (`WaterSim`) keeps a volume per water cell in memory: one cell per column of a water body, keyed by the block it stands on. Cells only move while something changes (a queue of moving cells, `waterCellsPerTick` per tick). Water nobody has touched joins the simulation when the column sweep passes over it, or when a player breaks a block next to it. After a restart, volumes are rebuilt from the water blocks. Rain falling on land runs downhill as the same particles as snowmelt.
 Biome temperature is shifted by season (`BiomeMixin`), which makes vanilla snowfall and rain follow the seasons too.
+Temperature (`Thermal`) is an excess over the outdoor air, so the weather changes without the field moving. Heated rooms (`ThermalRoom`) are found by a flood fill of the indoor air (up to 4096 blocks; bigger spaces are open air) and solved as one zone with a heat balance; they're worked out again every 5 seconds and whenever a block in or around them changes. Heat in solid blocks is a sparse field relaxed a capped number of blocks per tick (`heatCellsPerTick`), reading room air on one side of a wall and outdoor air on the other. Heat sources are found by searching the sections around each player and by watching block changes. None of it is saved: it's rebuilt near players after a restart, and forgotten 160 blocks from everyone. The stone glow is a client tint (vanilla's stone, cobblestone, deepslate, andesite, diorite, granite and tuff models are replaced by tintable copies).

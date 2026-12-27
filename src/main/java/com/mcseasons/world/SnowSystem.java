@@ -35,7 +35,9 @@ public final class SnowSystem {
         float altitudeMelt = SeasonClock.meltFactor(at.getY());
         boolean frozen = cold || altitudeMelt <= 0;
         float heat = Heat.at(level, c);
-        boolean torchy = heat >= 0.25f; // close enough to a fire or torch that snow won't settle
+        // Heat coming up through the roof or the ground: a warm room below, a copper path, lava.
+        float warmBelow = Thermal.warmthBelow(level, c, at);
+        boolean torchy = heat >= 0.25f || warmBelow > 0f; // close enough to heat that snow won't settle
         float wind = SeasonClock.windStrength();
 
         if (c.depth() > 0 && SnowColumn.passable(level.getBlockState(c.support()))) {
@@ -55,6 +57,11 @@ public final class SnowSystem {
                 // The closer to the heat, the faster it goes. Snow melted right by a fire steams
                 // off and soaks in rather than running off, so it doesn't flood out the torch.
                 c.removeLayers(level, Math.max(1, Math.round(heat * 4f)));
+                return;
+            }
+            if (warmBelow > 0f && r.nextFloat() < Math.min(0.9f, warmBelow / 6f)) {
+                // Melts from underneath: a heated house sheds its roof snow as meltwater.
+                melt(level, c, 1, r);
                 return;
             }
             // Degree-day melt: the further above freezing, the faster. Sunshine adds its own heat,
@@ -99,6 +106,13 @@ public final class SnowSystem {
                 trySlide(level, after, r, 0);
             }
         }
+    }
+
+    /** A storm's extra pass over a column: only the wind's work (stripping and drifting). */
+    public static void windOnly(ServerLevel level, int x, int z, RandomSource r) {
+        if (!level.hasChunk(x >> 4, z >> 4)) return;
+        SnowColumn c = SnowColumn.of(level, x, z);
+        if (c.depth() > 0) SnowDrift.scour(level, c, r);
     }
 
     /** Melt from the top. Every layer becomes meltwater that runs off downhill (see Runoff). */
