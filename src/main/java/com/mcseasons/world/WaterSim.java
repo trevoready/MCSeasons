@@ -60,6 +60,17 @@ public final class WaterSim {
 
     private static final Long2ObjectOpenHashMap<Cell> CELLS = new Long2ObjectOpenHashMap<>();
     private static final LongLinkedOpenHashSet ACTIVE = new LongLinkedOpenHashSet();
+    /**
+     * Water someone just disturbed (broke a bank, poured a bucket, blew a hole), and the water it
+     * sets moving: stepped first every tick, so it reacts at once however much other water in the
+     * world is still settling. Each key maps to the game time it stops being urgent.
+     */
+    private static final LongLinkedOpenHashSet HOT = new LongLinkedOpenHashSet();
+    private static final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap HOT_UNTIL = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
+    /** How long disturbed water stays urgent (ticks). */
+    private static final int HOT_TICKS = 1200;
+    /** While stepping an urgent cell: when the water it moves stays urgent until (0 = not urgent). */
+    private static long hotUntil;
     /** Cells per x/z column, so "is this simulated water?" is a quick lookup. */
     private static final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap COLUMNS = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
 
@@ -138,6 +149,8 @@ public final class WaterSim {
         HELD.clear();
         COLUMNS.clear();
         ACTIVE.clear();
+        HOT.clear();
+        HOT_UNTIL.clear();
     }
 
     // ------------------------------------------------------------------ geometry
@@ -214,7 +227,17 @@ public final class WaterSim {
     }
 
     private static void activate(long key) {
-        ACTIVE.add(key);
+        if (hotUntil != 0) {
+            heat(key, hotUntil);
+        } else if (!HOT.contains(key)) {
+            ACTIVE.add(key);
+        }
+    }
+
+    private static void heat(long key, long until) {
+        ACTIVE.remove(key);
+        HOT.add(key);
+        if (HOT_UNTIL.get(key) < until) HOT_UNTIL.put(key, until);
     }
 
     // ------------------------------------------------------------------ public API
@@ -242,15 +265,78 @@ public final class WaterSim {
 
     /** Something was broken, placed, poured or blown up here: wake the water at and around it. */
     public static void disturb(ServerLevel level, BlockPos pos) {
+        dropUnsupported(level, pos);
         if (!enabled()) return;
+        // Standing water on top of (or beside) what changed, shown as a layer or as blocks.
+        long until = level.getGameTime() + HOT_TICKS;
+        for (int i = -1; i < 6; i++) {
+            BlockPos p = i < 0 ? pos.above() : pos.relative(Direction.from3DDataValue(i));
+            for (int dy = 0; dy <= 1; dy++) {
+                long key = BlockPos.asLong(p.getX(), p.getY() + dy, p.getZ());
+                if (CELLS.containsKey(key)) heat(key, until);
+            }
+        }
         for (int i = -1; i < 6; i++) {
             BlockPos p = i < 0 ? pos : pos.relative(Direction.from3DDataValue(i));
             if (!isSource(level.getBlockState(p))) continue;
             Col col = resolve(level, p.getX(), p.getY(), p.getZ());
             if (col == null || col.sea()) continue;
             long key = BlockPos.asLong(p.getX(), col.base(), p.getZ());
-            if (cell(level, key, true) != null) activate(key);
+            if (cell(level, key, true) != null) heat(key, level.getGameTime() + HOT_TICKS);
         }
+    }
+
+    /**
+     * Water shown as parts needs something to lie on or run down: a layer or line needs ground
+     * (or water) under it, a sheet down a face needs that face. When the block at pos goes, the
+     * parts it held up go too; the water itself carries on (runoff moves on, a cell drops to the
+     * new ground when it next steps).
+     */
+    public static void dropUnsupported(ServerLevel level, BlockPos pos) {
+        if (!holdsUp(level, pos, level.getBlockState(pos), Direction.UP)) {
+            trim(level, pos.above(), Direction.DOWN);
+        }
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            if (!holdsUp(level, pos, level.getBlockState(pos), d)) trim(level, pos.relative(d), d.getOpposite());
+        }
+    }
+
+    /** Whether the block at pos still holds up water parts resting on its given face. */
+    private static boolean holdsUp(ServerLevel level, BlockPos pos, BlockState s, Direction face) {
+        if (!s.getFluidState().isEmpty() || MicroBlocks.is(s) && !MicroBlocks.get(level, pos).isEmpty()) return true;
+        return s.isFaceSturdy(level, pos, face);
+    }
+
+    /** Takes away the fluid parts of the microblock at at that rest on its side toward support. */
+    private static void trim(ServerLevel level, BlockPos at, Direction support) {
+        BlockState s = level.getBlockState(at);
+        if (!MicroBlocks.is(s)) return;
+        java.util.List<MicroPart> parts = MicroBlocks.get(level, at);
+        java.util.List<MicroPart> keep = new java.util.ArrayList<>(parts.size());
+        for (MicroPart p : parts) {
+            if (!(p.isFluid() && restsOn(p, support))) keep.add(p);
+        }
+        if (keep.size() == parts.size()) return;
+        if (keep.isEmpty()) MicroBlocks.remove(level, at, Block.UPDATE_ALL);
+        else {
+            // Keep its timer: runoff lines and layers are temporary and clear themselves.
+            long left = level.getBlockEntity(at) instanceof com.microparts.MicroBlockEntity be && be.expiresAt() != 0
+                    ? Math.max(1, be.expiresAt() - level.getGameTime()) : 0;
+            MicroBlocks.set(level, at, keep, Block.UPDATE_ALL, (int) Math.min(left, Integer.MAX_VALUE));
+        }
+    }
+
+    /** A floor part rests on the block below; a sheet (full height, thin) on the face it hugs. */
+    private static boolean restsOn(MicroPart p, Direction side) {
+        boolean sheet = p.y0() == 0 && p.y1() == 16;
+        return switch (side) {
+            case DOWN -> p.y0() == 0 && !sheet;
+            case NORTH -> sheet && p.z0() == 0 && p.z1() < 16;
+            case SOUTH -> sheet && p.z1() == 16 && p.z0() > 0;
+            case WEST -> sheet && p.x0() == 0 && p.x1() < 16;
+            case EAST -> sheet && p.x1() == 16 && p.x0() > 0;
+            default -> false;
+        };
     }
 
     // ------------------------------------------------------------------ column sweep: rain, sun, soil
@@ -396,8 +482,19 @@ public final class WaterSim {
     public static void tick(ServerLevel level) {
         if (!enabled()) return;
         if (level.getGameTime() % 200 == 0) forgetUnloaded(level);
-        if (ACTIVE.isEmpty()) return;
         int budget = SeasonsConfig.get().waterCellsPerTick;
+        // Urgent water first, each cell at most once a tick (what it wakes waits for the next tick).
+        long now = level.getGameTime();
+        for (int n = Math.min(HOT.size(), budget); n > 0; n--, budget--) {
+            long key = HOT.removeFirstLong();
+            long until = HOT_UNTIL.remove(key);
+            hotUntil = until > now ? until : 0;
+            try {
+                step(level, key);
+            } finally {
+                hotUntil = 0;
+            }
+        }
         while (budget-- > 0 && !ACTIVE.isEmpty()) step(level, ACTIVE.removeFirstLong());
     }
 
@@ -412,6 +509,7 @@ public final class WaterSim {
             if (level.hasChunk(BlockPos.getX(key) >> 4, BlockPos.getZ(key) >> 4)) continue;
             it.remove();
             ACTIVE.remove(key);
+            if (HOT.remove(key)) HOT_UNTIL.remove(key);
             forgetFilm(key); // its timer clears the layer if nobody comes back for it
             long col = column(BlockPos.getX(key), BlockPos.getZ(key));
             if (COLUMNS.addTo(col, -1) <= 1) COLUMNS.remove(col);
@@ -452,6 +550,7 @@ public final class WaterSim {
         long[] nkeys = new long[4];
         boolean[] sea = new boolean[4];
         boolean[] spill = new boolean[4];
+        float[] nSurf = new float[4];
         float total = 0;
         var streams = SeasonState.get(level.getServer()).streams;
         int start = level.getRandom().nextInt(4);
@@ -493,6 +592,7 @@ public final class WaterSim {
             // Over an edge (whatever is below: dry ground, a pool, the sea) the water pours off at a
             // rate set by how deep it stands above its own floor, as over a weir, not by how far it
             // falls; otherwise a cell on a tall drop empties in one step and refills, flickering.
+            nSurf[d] = nSurface;
             boolean over = nSurface < base * 8f;
             float diff = surface - Math.max(nSurface, base * 8f);
             // Water joins water readily; spreading onto dry ground needs a bit of a head.
@@ -532,6 +632,16 @@ public final class WaterSim {
             }
             c.v -= moved;
             total = moved;
+            if (moved > 0) {
+                // This cell went down: the water behind it (higher, but idle until now) can follow.
+                // Without this a lake drains at its rim and stops a block or two in.
+                float after = base * 8f + c.v;
+                for (int d = 0; d < 4; d++) {
+                    if (q[d] > 0 || sea[d] || nkeys[d] == 0 || nSurf[d] - after < 0.25f) continue;
+                    if (!CELLS.containsKey(nkeys[d]) && stack(level, BlockPos.getX(nkeys[d]), BlockPos.getY(nkeys[d]), BlockPos.getZ(nkeys[d])) == 0) continue;
+                    if (cell(level, nkeys[d], true) != null) activate(nkeys[d]);
+                }
+            }
         } else {
             total = 0;
         }
@@ -792,6 +902,6 @@ public final class WaterSim {
         float total = 0;
         for (Cell c : CELLS.values()) total += c.v;
         return String.format("Water sim: %d cells (%d moving), %.0f blocks of water; rain added %.0f, evaporated %.0f, soaked in %.0f, seeped up %.0f, reached the sea %.0f (blocks)",
-                CELLS.size(), ACTIVE.size(), total / 8, rained / 8, evaporated / 8, soaked / 8, seeped / 8, toSea / 8);
+                CELLS.size(), ACTIVE.size() + HOT.size(), total / 8, rained / 8, evaporated / 8, soaked / 8, seeped / 8, toSea / 8);
     }
 }

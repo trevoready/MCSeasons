@@ -310,6 +310,8 @@ public final class LeafSystem {
             pos = new BlockPos(x, g, z);
         }
         BlockState at = level.getBlockState(pos);
+        // Running or shallow water shown as parts, or any water: a leaf on it is carried off, not piled.
+        if (com.microparts.MicroBlocks.is(at) || !at.getFluidState().isEmpty()) return false;
         if (SnowColumn.isSnow(at) || LeafSpecies.isLeaves(at) || !SnowColumn.passable(at)) return false; // buried in snow, caught in a tree
         BlockState pile = ModBlocks.LEAF_PILE.defaultBlockState().setValue(LeafPileBlock.COLOR, color);
         if (!pile.canSurvive(level, pos)) return false;
