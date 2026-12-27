@@ -489,14 +489,14 @@ public final class Thermal {
         }
         long time = level.getGameTime();
         if (!GLASS.isEmpty()) {
-            var it = GLASS.long2LongEntrySet().iterator();
-            while (it.hasNext()) {
-                var e = it.next();
-                if (e.getLongValue() > time) continue;
-                it.remove();
-                if (level.hasChunk(BlockPos.getX(e.getLongKey()) >> 4, BlockPos.getZ(e.getLongKey()) >> 4)) {
-                    glassAround(level, BlockPos.of(e.getLongKey()));
-                }
+            // Collect first: an entry can't be read once removed, and turning sand to glass can
+            // queue more (block changes come back here), which would break a live iterator.
+            it.unimi.dsi.fastutil.longs.LongArrayList due = new it.unimi.dsi.fastutil.longs.LongArrayList();
+            for (var e : GLASS.long2LongEntrySet()) if (e.getLongValue() <= time) due.add(e.getLongKey());
+            for (int i = 0; i < due.size(); i++) {
+                long key = due.getLong(i);
+                GLASS.remove(key);
+                if (level.hasChunk(BlockPos.getX(key) >> 4, BlockPos.getZ(key) >> 4)) glassAround(level, BlockPos.of(key));
             }
         }
         discover(level);
