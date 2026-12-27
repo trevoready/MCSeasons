@@ -46,7 +46,7 @@ public record SnowColumn(int x, int z, int topSnowY, int depth, BlockPos support
 
     public static SnowColumn of(ServerLevel level, int x, int z) {
         int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
-        int minY = level.getMinBuildHeight();
+        int minY = level.getMinY();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
         BlockState s = level.getBlockState(m);
         while (y > minY && !isSnow(s) && passable(s)) {
@@ -68,7 +68,7 @@ public record SnowColumn(int x, int z, int topSnowY, int depth, BlockPos support
 
     /** The snow column on the ground under a tree crown, looking down from {@code startY}; null if a trunk is in the way. */
     static SnowColumn beneathCanopy(ServerLevel level, int x, int z, int startY) {
-        int minY = level.getMinBuildHeight();
+        int minY = level.getMinY();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, startY, z);
         int y = startY;
         BlockState s = level.getBlockState(m);
@@ -92,7 +92,7 @@ public record SnowColumn(int x, int z, int topSnowY, int depth, BlockPos support
     /** Top of the solid obstacle in a column, ignoring leaves and any snow lying on it. */
     public static int obstacleTop(ServerLevel level, int x, int z) {
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
-        int minY = level.getMinBuildHeight();
+        int minY = level.getMinY();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
         while (y > minY && isSnow(level.getBlockState(m))) m.setY(--y);
         return y + 1;
@@ -104,7 +104,7 @@ public record SnowColumn(int x, int z, int topSnowY, int depth, BlockPos support
         if (under.is(BlockTags.LEAVES) && depth >= com.mcseasons.config.SeasonsConfig.get().canopySnowLayers) {
             // A tree crown holds only a little. Much of what it catches evaporates off the
             // branches; the rest drops through to the ground, which stays shallow under trees.
-            if (level.random.nextFloat() < 0.6f) return true;
+            if (level.getRandom().nextFloat() < 0.6f) return true;
             SnowColumn ground = beneathCanopy(level, x, z, support.getY() - 1);
             return ground != null && ground.depth() < CANOPY_GROUND_MAX && ground.addLayer(level);
         }
@@ -172,7 +172,7 @@ public record SnowColumn(int x, int z, int topSnowY, int depth, BlockPos support
     public static int dropStack(ServerLevel level, int x, int fromY, int z) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, fromY, z);
         int layers = 0;
-        int top = Math.min(level.getMaxBuildHeight() - 1, fromY + 64);
+        int top = Math.min((level.getMaxY() + 1) - 1, fromY + 64);
         while (m.getY() <= top) {
             int k = layersOf(level.getBlockState(m));
             if (k == 0) break;

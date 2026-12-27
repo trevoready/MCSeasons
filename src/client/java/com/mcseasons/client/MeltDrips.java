@@ -25,10 +25,10 @@ public final class MeltDrips {
     public static void tick(Minecraft mc) {
         ClientLevel level = mc.level;
         if (level == null || mc.isPaused() || !SeasonsConfig.get().windParticles) return;
-        RandomSource r = level.random;
-        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        RandomSource r = level.getRandom();
+        Vec3 cam = mc.gameRenderer.mainCamera().position();
         int cx = (int) Math.floor(cam.x), cz = (int) Math.floor(cam.z);
-        boolean sunny = level.isDay() && level.getRainLevel(1f) < 0.2f;
+        boolean sunny = level.isBrightOutside() && level.getRainLevel(1f) < 0.2f;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
 
         for (int i = 0; i < 40; i++) {
@@ -36,13 +36,13 @@ public final class MeltDrips {
             int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
             m.set(x, y, z);
             if (!isSnow(level.getBlockState(m))) continue;
-            while (isSnow(level.getBlockState(m)) && m.getY() > level.getMinBuildHeight()) m.move(Direction.DOWN);
+            while (isSnow(level.getBlockState(m)) && m.getY() > level.getMinY()) m.move(Direction.DOWN);
             BlockPos support = m.immutable();
             BlockState sup = level.getBlockState(support);
             if (sup.isAir() || !sup.getFluidState().isEmpty()) continue;
             BlockPos snow = support.above();
 
-            boolean thaw = !level.getBiome(snow).value().coldEnoughToSnow(snow)
+            boolean thaw = !level.getBiome(snow).value().coldEnoughToSnow(snow, level.getSeaLevel())
                     && com.mcseasons.season.SeasonClock.meltFactor(snow.getY()) > 0; // below the spring snowline
             if (thaw) {
                 if (r.nextFloat() > 0.6f) continue;

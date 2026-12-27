@@ -5,9 +5,7 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "mcseasons:treated_planks"
-    }
+    "#": "mcseasons:treated_planks"
   },
   "result": {
     "id": "mcseasons:treated_slab",

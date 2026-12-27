@@ -21,7 +21,7 @@ public abstract class LeavesBlockMixin extends Block {
     }
 
     @Inject(method = "<init>", at = @At("TAIL"))
-    private void mcseasons$notBare(Properties p, CallbackInfo ci) {
+    private void mcseasons$notBare(java.util.Optional<?> ambientSounds, Properties p, CallbackInfo ci) {
         // any() would pick bare=true (a boolean's first value): leaves start out in leaf.
         registerDefaultState(defaultBlockState().setValue(SeasonProps.BARE, false));
     }

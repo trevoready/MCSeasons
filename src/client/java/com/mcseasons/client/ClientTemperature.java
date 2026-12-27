@@ -5,7 +5,7 @@ import com.mcseasons.season.SeasonClock;
 import com.mcseasons.world.Temperature;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * The corner of the screen: the season, the day, and the air temperature where you stand
@@ -48,14 +48,14 @@ public final class ClientTemperature {
         return 0xFF5A40;
     }
 
-    public static void render(GuiGraphics g, DeltaTracker delta) {
+    public static void render(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (!known || mc.player == null || mc.options.hideGui || !SeasonsConfig.get().temperatureHud) return;
+        if (!known || mc.player == null || !SeasonsConfig.get().temperatureHud) return; // hidden HUD skips elements by itself
         if (mc.getDebugOverlay().showDebugScreen()) return;
         int day = (int) (SeasonClock.seasonProgress() * SeasonClock.daysPerSeason) + 1;
         String line1 = SeasonClock.season().displayName + " day " + day;
         String line2 = Math.round(Temperature.display(celsius)) + "°" + arrow();
-        g.drawString(mc.font, line1, 6, 6, 0xFFFFFF, true);
-        g.drawString(mc.font, line2, 6, 17, color(celsius), true);
+        g.text(mc.font, line1, 6, 6, 0xFFFFFFFF, true);
+        g.text(mc.font, line2, 6, 17, 0xFF000000 | color(celsius), true);
     }
 }

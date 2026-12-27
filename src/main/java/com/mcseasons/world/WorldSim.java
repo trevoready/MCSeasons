@@ -20,7 +20,7 @@ public final class WorldSim {
     public static void tickChunk(ServerLevel level, LevelChunk chunk) {
         if (level.dimension() != Level.OVERWORLD) return;
         SeasonsConfig cfg = SeasonsConfig.get();
-        RandomSource r = level.random;
+        RandomSource r = level.getRandom();
         float rate = cfg.columnsPerChunkPerTick;
         int n = (int) rate + (r.nextFloat() < rate - (int) rate ? 1 : 0);
         if (n == 0) return;
@@ -116,7 +116,7 @@ public final class WorldSim {
 
     /** Runs a burst of column updates around a point: fast-forwards weather effects for testing. */
     public static int simulateAt(ServerLevel level, int cx, int cz, int radius, int columns) {
-        RandomSource r = level.random;
+        RandomSource r = level.getRandom();
         SeasonsConfig cfg = SeasonsConfig.get();
         int done = 0;
         for (int i = 0; i < columns; i++) {

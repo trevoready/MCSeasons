@@ -27,6 +27,6 @@ public final class MobClimate {
     /** Under the open sky on a dry day. */
     public static boolean inSun(LivingEntity e) {
         ServerLevel level = (ServerLevel) e.level();
-        return level.isDay() && !level.isRainingAt(e.blockPosition()) && level.canSeeSky(BlockPos.containing(e.getEyePosition()));
+        return level.isBrightOutside() && !level.isRainingAt(e.blockPosition()) && level.canSeeSky(BlockPos.containing(e.getEyePosition()));
     }
 }

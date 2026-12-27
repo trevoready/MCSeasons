@@ -38,7 +38,7 @@ public final class Rubble {
     /** The avalanche stopped: bury its debris in and around the deposit, mostly further down the line it ran. */
     static void bury(ServerLevel level, int x, int z, Direction dir, List<BlockState> debris) {
         if (debris.isEmpty()) return;
-        RandomSource r = level.random;
+        RandomSource r = level.getRandom();
         SeasonState st = SeasonState.get(level.getServer());
         for (BlockState b : debris) {
             int fwd = r.nextInt(5) - 1;
@@ -59,14 +59,14 @@ public final class Rubble {
 
     /** Debris dropped into water settles on the bottom: logs and stones replace the deepest water there. */
     static void sink(ServerLevel level, int x, int z, Direction dir, List<BlockState> debris) {
-        RandomSource r = level.random;
+        RandomSource r = level.getRandom();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (BlockState b : debris) {
             int bx = x + dir.getStepX() * r.nextInt(3) + (int) Math.round(r.nextGaussian());
             int bz = z + dir.getStepZ() * r.nextInt(3) + (int) Math.round(r.nextGaussian());
             if (!level.hasChunk(bx >> 4, bz >> 4)) continue;
             int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, bx, bz) - 1;
-            int min = Math.max(level.getMinBuildHeight(), y - 40);
+            int min = Math.max(level.getMinY(), y - 40);
             m.set(bx, y, bz);
             if (!level.getFluidState(m).is(net.minecraft.tags.FluidTags.WATER)) continue; // landed on the shore: lost in the splash
             while (m.getY() > min && level.getFluidState(m.below()).is(net.minecraft.tags.FluidTags.WATER)) m.move(0, -1, 0);
@@ -108,7 +108,7 @@ public final class Rubble {
         List<BlockState> list = st.rubble.remove(BlockPos.asLong(x, 0, z));
         if (list == null) return;
         st.setDirty();
-        for (BlockState b : list) place(level, x, z, b, level.random);
+        for (BlockState b : list) place(level, x, z, b, level.getRandom());
     }
 
     /** A later avalanche scoured the snow away and picks the buried debris up again. */

@@ -9,9 +9,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.particle.TextureSheetParticle;
+import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -36,7 +35,7 @@ import net.minecraft.world.phys.Vec3;
  * The leaf takes the colour of the tree or pile it came from, and flickers light and dark
  * as it turns over.
  */
-public class FallingLeafParticle extends TextureSheetParticle {
+public class FallingLeafParticle extends SingleQuadParticle {
     private final float phase, omega, swingAmp, restTicks;
     private final float baseR, baseG, baseB;
     private boolean tumbling;
@@ -49,8 +48,7 @@ public class FallingLeafParticle extends TextureSheetParticle {
     private float shelter;
 
     protected FallingLeafParticle(ClientLevel level, double x, double y, double z, double xd, double yd, double zd, SpriteSet sprites) {
-        super(level, x, y, z);
-        pickSprite(sprites);
+        super(level, x, y, z, sprites.get(level.getRandom()));
         this.quadSize = 0.06f + random.nextFloat() * 0.05f;
         this.lifetime = 300 + random.nextInt(200);
         this.gravity = 0f;
@@ -89,7 +87,8 @@ public class FallingLeafParticle extends TextureSheetParticle {
             if (s.is(Blocks.CHERRY_LEAVES)) return 0xF2B5CF;
             if (s.is(ModBlocks.LEAF_PILE)) return ClientColors.pileColor(s.getValue(LeafPileBlock.COLOR), q);
             if (LeafSpecies.isLeaves(s) || s.is(Blocks.VINE)) {
-                int c = Minecraft.getInstance().getBlockColors().getColor(s, level, q, 0);
+                var tintSrc = Minecraft.getInstance().getBlockColors().getTintSource(s, 0);
+                int c = tintSrc == null ? -1 : tintSrc.colorInWorld(s, level, q);
                 if (c != -1) return c;
             }
         }
@@ -210,7 +209,7 @@ public class FallingLeafParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() { return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT; }
+    public SingleQuadParticle.Layer getLayer() { return SingleQuadParticle.Layer.TRANSLUCENT; }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprites;
@@ -219,7 +218,7 @@ public class FallingLeafParticle extends TextureSheetParticle {
 
         @Override
         public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
-                                       double xd, double yd, double zd) {
+                                       double xd, double yd, double zd, net.minecraft.util.RandomSource random) {
             return new FallingLeafParticle(level, x, y, z, xd, yd, zd, sprites);
         }
     }

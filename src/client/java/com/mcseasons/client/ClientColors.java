@@ -63,12 +63,12 @@ public final class ClientColors {
     }
 
     private static float grassDryness() {
-        float drought = Mth.clamp((-SeasonClock.waterBalance - 0.1f) / 0.6f, 0f, 1f);
+        float drought = Math.clamp((-SeasonClock.waterBalance - 0.1f) / 0.6f, 0f, 1f);
         return switch (SeasonClock.season()) {
             case SUMMER -> drought;
             case AUTUMN -> Math.max(drought * 0.5f, 0.25f * (float) SeasonClock.seasonProgress());
             case WINTER -> 0.3f;
-            case SPRING -> 0.3f * (float) Mth.clamp(1.0 - SeasonClock.seasonProgress() / 0.25, 0, 1);
+            case SPRING -> 0.3f * (float) Math.clamp(1.0 - SeasonClock.seasonProgress() / 0.25, 0, 1);
         };
     }
 

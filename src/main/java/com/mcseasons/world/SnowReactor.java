@@ -78,7 +78,7 @@ public final class SnowReactor {
     public static void shockwave(ServerLevel level, double cx, double cy, double cz, float radius) {
         if (level.dimension() != Level.OVERWORLD) return;
         int r = (int) Math.min(24, radius * 3);
-        RandomSource rand = level.random;
+        RandomSource rand = level.getRandom();
         int samples = Math.min(64, r * r / 2);
         for (int i = 0; i < samples; i++) {
             int x = (int) Math.floor(cx) + rand.nextInt(r * 2 + 1) - r;
@@ -92,7 +92,7 @@ public final class SnowReactor {
 
     private static void enqueue(ServerLevel level, int x, int y, int z, float force, int round, long due) {
         if (QUEUE.size() >= MAX_QUEUE) return;
-        if (!QUEUED.add(ChunkPos.asLong(x, z))) return; // x/z packed: one entry per column
+        if (!QUEUED.add(ChunkPos.pack(x, z))) return; // x/z packed: one entry per column
         QUEUE.add(new Disturbance(level, x, y, z, force, round, due));
     }
 
@@ -100,7 +100,7 @@ public final class SnowReactor {
         int n = 0;
         while (n < PER_TICK && !QUEUE.isEmpty() && QUEUE.peek().due <= gameTime) {
             Disturbance d = QUEUE.poll();
-            QUEUED.remove(ChunkPos.asLong(d.x, d.z));
+            QUEUED.remove(ChunkPos.pack(d.x, d.z));
             if (!d.level.hasChunk(d.x >> 4, d.z >> 4)) continue;
             n++;
             runInternal(() -> settle(d, gameTime));
@@ -110,7 +110,7 @@ public final class SnowReactor {
     /** The columns around a disturbance slump toward it, or break loose. */
     private static void settle(Disturbance d, long gameTime) {
         ServerLevel level = d.level;
-        RandomSource r = level.random;
+        RandomSource r = level.getRandom();
         int moved = 0;
 
         // Snow with nothing under it falls first (dug-out tunnels, undercut drifts and ledges).
@@ -147,7 +147,7 @@ public final class SnowReactor {
         if (moved > 0 && d.round < MAX_ROUNDS) {
             enqueue(level, d.x, d.y, d.z, d.force * 0.6f, d.round + 1, gameTime + SETTLE_DELAY);
             if (moved >= 4) {
-                level.playSound(null, new BlockPos(d.x, center.surfaceBlockY(), d.z), SoundEvents.SNOW_FALL,
+                level.playSound(null, new BlockPos(d.x, center.surfaceBlockY(), d.z), com.mcseasons.ModSounds.SNOW_FALL,
                         SoundSource.BLOCKS, 0.8f, 0.6f + r.nextFloat() * 0.3f);
             }
         }
@@ -161,8 +161,8 @@ public final class SnowReactor {
         if (!level.hasChunk(x >> 4, z >> 4)) return false;
         boolean any = false;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        int top = Math.min(level.getMaxBuildHeight() - 1, y0 + 24);
-        for (int y = Math.max(level.getMinBuildHeight() + 1, y0 - 2); y <= top; y++) {
+        int top = Math.min((level.getMaxY() + 1) - 1, y0 + 24);
+        for (int y = Math.max(level.getMinY() + 1, y0 - 2); y <= top; y++) {
             m.set(x, y, z);
             if (!SnowColumn.isSnow(level.getBlockState(m))) continue;
             BlockState below = level.getBlockState(m.below());
@@ -174,7 +174,7 @@ public final class SnowReactor {
             any = true;
         }
         if (any) {
-            level.playSound(null, new BlockPos(x, y0, z), SoundEvents.SNOW_BREAK, SoundSource.BLOCKS, 1f, 0.7f);
+            level.playSound(null, new BlockPos(x, y0, z), com.mcseasons.ModSounds.SNOW_BREAK, SoundSource.BLOCKS, 1f, 0.7f);
         }
         return any;
     }

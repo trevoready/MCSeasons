@@ -8,5 +8,5 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(FlowingFluid.class)
 public interface FlowingFluidInvoker {
     @Invoker("canConvertToSource")
-    boolean mcseasons$canConvertToSource(Level level);
+    boolean mcseasons$canConvertToSource(net.minecraft.server.level.ServerLevel level);
 }

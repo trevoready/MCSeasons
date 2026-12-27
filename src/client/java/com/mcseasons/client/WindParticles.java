@@ -27,8 +27,8 @@ public final class WindParticles {
     public static void tick(Minecraft mc) {
         ClientLevel level = mc.level;
         if (level == null || mc.isPaused() || !SeasonsConfig.get().windParticles) return;
-        RandomSource r = level.random;
-        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        RandomSource r = level.getRandom();
+        Vec3 cam = mc.gameRenderer.mainCamera().position();
         float s = ClientWind.strength();
         float mult = SeasonsConfig.get().leafRate;
 

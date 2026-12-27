@@ -9,11 +9,10 @@
           "name": "mcseasons:treated_fence"
         }
       ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
     }
-  ]
+  ],
+  "random_sequence": "mcseasons:blocks/treated_fence"
 }

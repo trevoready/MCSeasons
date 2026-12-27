@@ -27,18 +27,18 @@ public final class BlizzardParticles {
     public static void tick(Minecraft mc) {
         ClientLevel level = mc.level;
         if (level == null || mc.isPaused() || !SeasonsConfig.get().windParticles) return;
-        RandomSource r = level.random;
-        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        RandomSource r = level.getRandom();
+        Vec3 cam = mc.gameRenderer.mainCamera().position();
         BlockPos camPos = BlockPos.containing(cam);
         Biome biome = level.getBiome(camPos).value();
-        if (!biome.coldEnoughToSnow(camPos)) return;
+        if (!biome.coldEnoughToSnow(camPos, level.getSeaLevel())) return;
         float wind = ClientWind.strength();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
 
         // Whiteout: airborne snow racing with the wind.
         float rain = level.getRainLevel(1f);
         if (biome.hasPrecipitation() && rain > 0.2f && SeasonClock.storm > 0.55f) {
-            float intensity = Mth.clamp((SeasonClock.storm - 0.4f) / 0.6f, 0f, 1f) * rain;
+            float intensity = Math.clamp((SeasonClock.storm - 0.4f) / 0.6f, 0f, 1f) * rain;
             int n = (int) (55 * intensity * Math.min(2.5f, WindField.stormFactor(wind, 0.5f)));
             for (int i = 0; i < n; i++) {
                 double x = cam.x + r.nextInt(29) - 14 + r.nextDouble();

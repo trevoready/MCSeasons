@@ -4,12 +4,12 @@ import com.mcseasons.SeasonsMod;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** Temperatures (C) of a slice of blocks for /seasons heatmap. Empty turns the overlay off. */
 public record HeatmapPayload(long[] positions, float[] celsius) implements CustomPacketPayload {
     public static final Type<HeatmapPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(SeasonsMod.MOD_ID, "heatmap"));
+            new Type<>(Identifier.fromNamespaceAndPath(SeasonsMod.MOD_ID, "heatmap"));
 
     public static final StreamCodec<FriendlyByteBuf, HeatmapPayload> CODEC = StreamCodec.of(
             (buf, p) -> {

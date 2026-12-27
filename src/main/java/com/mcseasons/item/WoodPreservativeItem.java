@@ -45,7 +45,7 @@ public class WoodPreservativeItem extends Item {
         if (!(ctx.getLevel() instanceof ServerLevel level)) return InteractionResult.SUCCESS;
         SeasonState st = SeasonState.get(level.getServer());
         if (st.treated.contains(start.asLong())) {
-            if (ctx.getPlayer() != null) ctx.getPlayer().displayClientMessage(Component.translatable("item.mcseasons.wood_preservative.already"), true);
+            if (ctx.getPlayer() != null) ctx.getPlayer().sendOverlayMessage(Component.translatable("item.mcseasons.wood_preservative.already"));
             return InteractionResult.FAIL;
         }
         // Soak the clicked block and the untreated wood joined to it, nearest first.
@@ -59,7 +59,7 @@ public class WoodPreservativeItem extends Item {
             st.treated.add(p.asLong());
             st.rot.remove(p.asLong());
             done++;
-            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.BROWN_TERRACOTTA.defaultBlockState()),
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DYED_TERRACOTTA.brown().defaultBlockState()),
                     p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 6, 0.35, 0.35, 0.35, 0);
             for (Direction d : Direction.values()) {
                 BlockPos n = p.relative(d);
@@ -68,17 +68,18 @@ public class WoodPreservativeItem extends Item {
             }
         }
         st.setDirty();
-        level.playSound(null, start, SoundEvents.HONEY_BLOCK_PLACE, SoundSource.BLOCKS, 1f, 0.8f);
+        level.playSound(null, start, com.mcseasons.ModSounds.HONEY_BLOCK_PLACE, SoundSource.BLOCKS, 1f, 0.8f);
         Player player = ctx.getPlayer();
         if (player != null) {
             player.setItemInHand(ctx.getHand(), ItemUtils.createFilledResult(ctx.getItemInHand(), player, new ItemStack(Items.GLASS_BOTTLE)));
-            player.displayClientMessage(Component.translatable("item.mcseasons.wood_preservative.treated", done), true);
+            player.sendOverlayMessage(Component.translatable("item.mcseasons.wood_preservative.treated", done));
         }
         return InteractionResult.CONSUME;
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.translatable("item.mcseasons.wood_preservative.tooltip").withStyle(net.minecraft.ChatFormatting.GRAY));
+    public void appendHoverText(ItemStack stack, TooltipContext ctx, net.minecraft.world.item.component.TooltipDisplay display,
+                                java.util.function.Consumer<Component> lines, TooltipFlag flag) {
+        lines.accept(Component.translatable("item.mcseasons.wood_preservative.tooltip").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 }

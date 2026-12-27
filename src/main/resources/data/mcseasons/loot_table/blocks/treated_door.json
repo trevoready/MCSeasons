@@ -2,28 +2,24 @@
   "type": "minecraft:block",
   "pools": [
     {
-      "bonus_rolls": 0.0,
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ],
       "entries": [
         {
           "type": "minecraft:item",
-          "conditions": [
-            {
-              "block": "mcseasons:treated_door",
-              "condition": "minecraft:block_state_property",
-              "properties": {
-                "half": "lower"
-              }
+          "name": "mcseasons:treated_door",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "mcseasons:treated_door",
+            "state": {
+              "half": "lower"
             }
-          ],
-          "name": "mcseasons:treated_door"
+          }
         }
       ],
-      "rolls": 1.0
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
     }
-  ]
+  ],
+  "random_sequence": "mcseasons:blocks/treated_door"
 }

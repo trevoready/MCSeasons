@@ -1,9 +1,9 @@
 package com.mcseasons.mixin;
 
 import com.mcseasons.world.SnowReactor;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Explosion;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerExplosion;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -11,25 +11,28 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(Explosion.class)
+import java.util.List;
+
+@Mixin(ServerExplosion.class)
 public abstract class ExplosionMixin {
-    @Shadow @Final private Level level;
+    @Shadow @Final private ServerLevel level;
 
     @Shadow public abstract Vec3 center();
 
     @Shadow public abstract float radius();
 
-    @Shadow public abstract java.util.List<net.minecraft.core.BlockPos> getToBlow();
+    /** The crater may have opened a lake or a dam: wake the water around the blocks that went. */
+    @Inject(method = "interactWithBlocks", at = @At("HEAD"))
+    private void mcseasons$wakeWater(List<BlockPos> targetBlocks, CallbackInfo ci) {
+        for (BlockPos p : targetBlocks) com.mcseasons.world.WaterSim.disturb(level, p);
+    }
 
     /** The blast shakes snow loose well beyond the crater. */
-    @Inject(method = "finalizeExplosion", at = @At("TAIL"))
-    private void mcseasons$shockwave(boolean spawnParticles, CallbackInfo ci) {
-        if (level instanceof ServerLevel server) {
-            Vec3 c = center();
-            SnowReactor.shockwave(server, c.x, c.y, c.z, radius());
-            // The crater may have opened a lake or a dam: wake the water around it.
-            for (net.minecraft.core.BlockPos p : getToBlow()) com.mcseasons.world.WaterSim.disturb(server, p);
-        }
+    @Inject(method = "explode", at = @At("TAIL"))
+    private void mcseasons$shockwave(CallbackInfoReturnable<Integer> cir) {
+        Vec3 c = center();
+        SnowReactor.shockwave(level, c.x, c.y, c.z, radius());
     }
 }

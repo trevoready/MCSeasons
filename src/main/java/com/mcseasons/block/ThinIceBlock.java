@@ -25,7 +25,6 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
  * winter cold, a day or two in a deep freeze. Sprinting on young ice cracks it.
  */
 public class ThinIceBlock extends IceBlock {
-    public static final MapCodec<ThinIceBlock> CODEC = simpleCodec(ThinIceBlock::new);
     public static final IntegerProperty AGE = BlockStateProperties.AGE_3;
 
     public ThinIceBlock(Properties props) {
@@ -33,8 +32,6 @@ public class ThinIceBlock extends IceBlock {
         registerDefaultState(stateDefinition.any().setValue(AGE, 0));
     }
 
-    @Override
-    public MapCodec<ThinIceBlock> codec() { return CODEC; }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
@@ -43,7 +40,7 @@ public class ThinIceBlock extends IceBlock {
 
     @Override
     protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        boolean cold = level.getBiome(pos).value().coldEnoughToSnow(pos);
+        boolean cold = level.getBiome(pos).value().coldEnoughToSnow(pos, level.getSeaLevel());
         if (!cold || com.mcseasons.world.Heat.atPoint(level, pos.above()) >= 0.5f) {
             int age = state.getValue(AGE);
             if (age == 0 || random.nextInt(3) == 0) {
@@ -65,16 +62,16 @@ public class ThinIceBlock extends IceBlock {
 
     @Override
     public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) {
-        if (!level.isClientSide && entity.isSprinting()) {
+        if (!level.isClientSide() && entity.isSprinting()) {
             int age = state.getValue(AGE);
             float breakChance = age <= 1 ? 1f : (age == 2 ? 0.15f : 0.05f);
-            if (level.random.nextFloat() < breakChance) crack((ServerLevel) level, pos, state);
+            if (level.getRandom().nextFloat() < breakChance) crack((ServerLevel) level, pos, state);
         }
         super.stepOn(level, pos, state, entity);
     }
 
     public static void crack(ServerLevel level, BlockPos pos, BlockState state) {
-        level.playSound(null, pos, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 1.0f, 0.6f);
+        level.playSound(null, pos, com.mcseasons.ModSounds.GLASS_BREAK, SoundSource.BLOCKS, 1.0f, 0.6f);
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state),
                 pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 30, 0.5, 0.1, 0.5, 0.1);
         level.setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());

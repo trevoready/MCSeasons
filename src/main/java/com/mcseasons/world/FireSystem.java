@@ -28,7 +28,7 @@ public final class FireSystem {
 
     public static void onFireTick(ServerLevel level, BlockPos pos, RandomSource r) {
         if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
-        if (!level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOFIRETICK)) return; // fire spread is off
+        if (!level.canSpreadFireAround(pos)) return; // fire spread is off
         if (level.isRainingAt(pos)) return;
         SeasonsConfig cfg = SeasonsConfig.get();
         if (cfg.windFire) embers(level, pos, r);
@@ -99,7 +99,7 @@ public final class FireSystem {
     /** How much faster fire ticks in wind: 1 in still air, about 2 in a gale. */
     public static float windSpeedup(Level level, BlockPos pos) {
         if (!windSteersFire(level) || !(level instanceof ServerLevel sl)) return 1f;
-        return 1f + Mth.clamp(windAt(sl, pos) * SeasonsConfig.get().stormWind, 0f, 1.5f);
+        return 1f + Math.clamp(windAt(sl, pos) * SeasonsConfig.get().stormWind, 0f, 1.5f);
     }
 
     /**
@@ -141,7 +141,7 @@ public final class FireSystem {
         if (!level.isLoaded(t) || !level.getBlockState(t).isAir()) return;
         for (Direction d : Direction.values()) {
             BlockState n = level.getBlockState(t.relative(d));
-            if (n.ignitedByLava() && (n.is(BlockTags.LEAVES) || n.is(BlockTags.LOGS_THAT_BURN))) {
+            if (n.ignitedByLava() && (n.is(BlockTags.LEAVES) || n.is(net.minecraft.tags.BlockItemTags.LOGS_THAT_BURN.block()))) {
                 level.setBlockAndUpdate(t, BaseFireBlock.getState(level, t));
                 return;
             }
@@ -161,15 +161,15 @@ public final class FireSystem {
             case SPRING -> 0.3f;
             case WINTER -> 0.1f;
         };
-        float d = seasonF * Mth.clamp(0.5f - SeasonClock.waterBalance, 0f, 1.5f);
+        float d = seasonF * Math.clamp(0.5f - SeasonClock.waterBalance, 0f, 1.5f);
         d += Math.min(1f, SeasonState.get(level.getServer()).daysSinceRain / 4f) * 0.4f * seasonF;
         float temp = level.getBiome(pos).value().getBaseTemperature();
         if (temp >= 1.0f) d *= 1.4f;      // savanna, badlands, desert edges
         else if (temp < 0.3f) d *= 0.6f;  // cold, damp
         if (level.getBiome(pos).is(net.minecraft.tags.BiomeTags.IS_JUNGLE)) d *= 0.5f;
         if (wetNearby(level, pos)) d *= 0.25f;
-        if (level.canSeeSky(pos) && level.isDay()) d *= 1.15f;
-        return Mth.clamp(d, 0f, 2f);
+        if (level.canSeeSky(pos) && level.isBrightOutside()) d *= 1.15f;
+        return Math.clamp(d, 0f, 2f);
     }
 
     /** Snow on the ground or water within a few blocks. */

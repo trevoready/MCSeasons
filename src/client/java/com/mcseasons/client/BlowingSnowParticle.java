@@ -3,9 +3,8 @@ package com.mcseasons.client;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.particle.TextureSheetParticle;
+import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 import com.mcseasons.weather.WindField;
@@ -15,15 +14,14 @@ import com.mcseasons.weather.WindField;
  * yd == 0) skims low over the snow surface in short hops. Behind walls the air goes calm
  * and swirls.
  */
-public class BlowingSnowParticle extends TextureSheetParticle {
+public class BlowingSnowParticle extends SingleQuadParticle {
     private final boolean drift;
     private final float phase;
     private int groundY;
     private float shelter;
 
     protected BlowingSnowParticle(ClientLevel level, double x, double y, double z, boolean drift, SpriteSet sprites) {
-        super(level, x, y, z);
-        pickSprite(sprites);
+        super(level, x, y, z, sprites.get(level.getRandom()));
         this.drift = drift;
         this.phase = random.nextFloat() * Mth.TWO_PI;
         this.hasPhysics = true;
@@ -92,7 +90,7 @@ public class BlowingSnowParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() { return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT; }
+    public SingleQuadParticle.Layer getLayer() { return SingleQuadParticle.Layer.TRANSLUCENT; }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprites;
@@ -102,7 +100,7 @@ public class BlowingSnowParticle extends TextureSheetParticle {
         /** yd == 0 → ground drift, anything else → airborne. */
         @Override
         public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
-                                       double xd, double yd, double zd) {
+                                       double xd, double yd, double zd, net.minecraft.util.RandomSource random) {
             return new BlowingSnowParticle(level, x, y, z, yd == 0, sprites);
         }
     }

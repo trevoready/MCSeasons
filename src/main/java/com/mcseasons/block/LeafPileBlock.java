@@ -31,7 +31,6 @@ import org.jetbrains.annotations.Nullable;
 
 /** Layered pile of fallen leaves (1-8 layers). Deep piles cushion falls. */
 public class LeafPileBlock extends Block {
-    public static final MapCodec<LeafPileBlock> CODEC = simpleCodec(LeafPileBlock::new);
     public static final IntegerProperty LAYERS = BlockStateProperties.LAYERS;
     /** Colour of the top layer: which tree it came from, browning with age. */
     public static final EnumProperty<LeafColor> COLOR = EnumProperty.create("color", LeafColor.class);
@@ -46,8 +45,6 @@ public class LeafPileBlock extends Block {
         registerDefaultState(stateDefinition.any().setValue(LAYERS, 1).setValue(COLOR, LeafColor.ORANGE));
     }
 
-    @Override
-    protected MapCodec<LeafPileBlock> codec() { return CODEC; }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
@@ -77,7 +74,8 @@ public class LeafPileBlock extends Block {
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, Direction dir, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    protected BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader level, net.minecraft.world.level.ScheduledTickAccess ticks,
+                                     BlockPos pos, Direction dir, BlockPos neighborPos, BlockState neighbor, RandomSource random) {
         return canSurvive(state, level, pos) ? state : Blocks.AIR.defaultBlockState();
     }
 
@@ -101,10 +99,10 @@ public class LeafPileBlock extends Block {
 
     /** A deep pile breaks your fall: 8 layers = no damage. */
     @Override
-    public void fallOn(Level level, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
+    public void fallOn(Level level, BlockState state, BlockPos pos, Entity entity, double fallDistance) {
         float cushion = state.getValue(LAYERS) / 8f;
-        if (fallDistance > 2 && !level.isClientSide) {
-            level.playSound(null, pos, SoundEvents.AZALEA_LEAVES_FALL, SoundSource.BLOCKS, 1f, 0.8f);
+        if (fallDistance > 2 && !level.isClientSide()) {
+            level.playSound(null, pos, com.mcseasons.ModSounds.AZALEA_LEAVES_FALL, SoundSource.BLOCKS, 1f, 0.8f);
         }
         entity.causeFallDamage(fallDistance, 1f - cushion, level.damageSources().fall());
     }
@@ -114,13 +112,14 @@ public class LeafPileBlock extends Block {
      * ahead of you.
      */
     @Override
-    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
+    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity,
+                                net.minecraft.world.entity.InsideBlockEffectApplier effects, boolean precise) {
         Vec3 v = entity.getDeltaMovement();
         double speed = v.horizontalDistance();
         if (speed < 0.06 || !entity.isAlive()) return;
         int layers = state.getValue(LAYERS);
-        RandomSource r = level.random;
-        if (level.isClientSide) {
+        RandomSource r = level.getRandom();
+        if (level.isClientSide()) {
             if (r.nextFloat() < speed * (0.6f + layers * 0.15f)) {
                 level.addParticle(ModParticles.FALLING_LEAF, entity.getX() + (r.nextFloat() - 0.5) * entity.getBbWidth(),
                         pos.getY() + layers / 8.0, entity.getZ() + (r.nextFloat() - 0.5) * entity.getBbWidth(),
@@ -129,7 +128,7 @@ public class LeafPileBlock extends Block {
             return;
         }
         if (r.nextFloat() < speed * 0.25f) {
-            level.playSound(null, pos, SoundEvents.AZALEA_LEAVES_STEP, SoundSource.BLOCKS, 0.4f + layers * 0.05f, 0.8f + r.nextFloat() * 0.3f);
+            level.playSound(null, pos, com.mcseasons.ModSounds.AZALEA_LEAVES_STEP, SoundSource.BLOCKS, 0.4f + layers * 0.05f, 0.8f + r.nextFloat() * 0.3f);
         }
         boolean kicking = entity.isSprinting() || (!(entity instanceof Player) && speed > 0.25);
         if (kicking && r.nextFloat() < 0.08f) {

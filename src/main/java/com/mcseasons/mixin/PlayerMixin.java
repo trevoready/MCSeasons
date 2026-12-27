@@ -13,7 +13,7 @@ public abstract class PlayerMixin {
     @ModifyVariable(method = "causeFoodExhaustion", at = @At("HEAD"), argsOnly = true)
     private float mcseasons$blizzardHunger(float exhaustion) {
         Player self = (Player) (Object) this;
-        if (!self.level().isClientSide && PlayerClimate.IN_BLIZZARD.contains(self.getUUID())) {
+        if (!self.level().isClientSide() && PlayerClimate.IN_BLIZZARD.contains(self.getUUID())) {
             return exhaustion * SeasonsConfig.get().blizzardHungerMultiplier;
         }
         return exhaustion;

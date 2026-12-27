@@ -376,7 +376,7 @@ public final class Runoff {
             return kill(p);
         }
 
-        RandomSource r = level.random;
+        RandomSource r = level.getRandom();
         int bestX = 0, bestZ = 0, bestH = h;
         boolean found = false;
         int start = r.nextInt(4);
@@ -423,7 +423,7 @@ public final class Runoff {
     private static boolean relocate(ServerLevel level, Particle p, int nx, int nz, int h, int nh, long now) {
         long from = col(p.x, p.z);
         if (AT.get(from) == p) AT.remove(from);
-        Direction d = Direction.fromDelta(nx - p.x, 0, nz - p.z);
+        Direction d = Direction.getNearest(nx - p.x, 0, nz - p.z, null);
         int out = 1 << d.get2DDataValue(), back = 1 << d.getOpposite().get2DDataValue();
         // The line runs on out of the block it leaves...
         show(level, p.x, h, p.z, p.volume, FLOOR | out, now);
@@ -472,7 +472,7 @@ public final class Runoff {
                 case AUTUMN -> 0.0015f;
                 case WINTER -> 0.0003f;
             };
-            if (!level.isDay()) evap *= 0.3f;
+            if (!level.isBrightOutside()) evap *= 0.3f;
         }
         float soaked = p.volume * soak, evaporated = p.volume * evap;
         p.volume -= soaked + evaporated;
@@ -528,8 +528,8 @@ public final class Runoff {
         if (!s.isAir() && !flowing && !line) return; // plants, snow, anything else: the water runs under or through it unseen
         // Wider with more water up to the block's width, then deeper: depth grows with the square
         // root of the flow, so only a big gully stream comes near a full block.
-        int width = vol < THIN_MAX ? Mth.clamp(2 * Math.round(1 + vol * 1.5f), 2, 14) : 16;
-        int depth = vol < THIN_MAX ? (width >= 8 ? 2 : 1) : Mth.clamp(2 * (int) Math.ceil(Math.sqrt(vol)), 2, 14);
+        int width = vol < THIN_MAX ? Math.clamp(2 * Math.round(1 + vol * 1.5f), 2, 14) : 16;
+        int depth = vol < THIN_MAX ? (width >= 8 ? 2 : 1) : Math.clamp(2 * (int) Math.ceil(Math.sqrt(vol)), 2, 14);
         int old = LINES.get(k);
         width = Math.max(width, old >>> WIDTH_SHIFT & SIZE_MASK);
         depth = Math.max(depth, old >>> DEPTH_SHIFT & SIZE_MASK);
@@ -610,7 +610,7 @@ public final class Runoff {
     private static void scour(ServerLevel level, int x, int h, int z, Particle p, boolean downhill) {
         if (!SeasonsConfig.get().floodScour) return;
         float power = FLOW.get(BlockPos.asLong(x, 0, z)) * (downhill ? 1f : 0.35f);
-        RandomSource r = level.random;
+        RandomSource r = level.getRandom();
         if (p.leaves > 0 && power < STREAM_FLOW * 0.25f && r.nextFloat() < 0.15f) {
             if (LeafSystem.scatterInto(level, new BlockPos(x, LeafSystem.groundY(level, x, z), z), p.color)) p.leaves--;
             return;
@@ -633,7 +633,7 @@ public final class Runoff {
         }
         // Snow the water runs over or under: washes away as slush.
         SnowColumn c = SnowColumn.of(level, x, z);
-        if (c.depth() > 0 && Math.abs(c.baseY() - h) <= 2 && !level.getBiome(c.support().above()).value().coldEnoughToSnow(c.support().above())) {
+        if (c.depth() > 0 && Math.abs(c.baseY() - h) <= 2 && !level.getBiome(c.support().above()).value().coldEnoughToSnow(c.support().above(), level.getSeaLevel())) {
             int gone = c.removeLayers(level, 1 + r.nextInt(2));
             p.volume += gone * SeasonsConfig.get().meltwaterPerLayer;
             SURFACE.remove(BlockPos.asLong(x, 0, z));
@@ -643,7 +643,7 @@ public final class Runoff {
     /** The water stops here: whatever leaves it carried are left on the nearest dry ground. */
     private static void strand(ServerLevel level, int x, int z, Particle p) {
         if (p.leaves <= 0 || x == Integer.MIN_VALUE) return;
-        RandomSource r = level.random;
+        RandomSource r = level.getRandom();
         for (int tries = 0; p.leaves > 0 && tries < p.leaves * 3 + 4; tries++) {
             int sx = x + r.nextInt(3) - 1, sz = z + r.nextInt(3) - 1;
             if (!level.hasChunk(sx >> 4, sz >> 4)) continue;
@@ -678,7 +678,7 @@ public final class Runoff {
         int cached = SURFACE.getOrDefault(key, Integer.MIN_VALUE);
         if (cached != Integer.MIN_VALUE) return cached;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
-        int minY = level.getMinBuildHeight();
+        int minY = level.getMinY();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
         while (y > minY && free(level.getBlockState(m))) m.setY(--y);
         SURFACE.put(key, y + 1);
@@ -799,7 +799,7 @@ public final class Runoff {
         } else if (!natural(bed) && ours == 0) {
             return false; // roofs, paths and floors drain away (gutters); only real ground holds a pond
         }
-        washLeaves(level, pos, level.random);
+        washLeaves(level, pos, level.getRandom());
         level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
         st.runoff.add(pos.asLong());
         st.setDirty();

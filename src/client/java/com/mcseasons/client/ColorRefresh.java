@@ -24,7 +24,7 @@ final class ColorRefresh {
         index = 0;
         int r = mc.options.getEffectiveRenderDistance() + 1;
         SectionPos c = SectionPos.of(mc.player.blockPosition());
-        int minY = mc.level.getMinSection(), maxY = mc.level.getMaxSection();
+        int minY = mc.level.getMinSectionY(), maxY = mc.level.getMaxSectionY() + 1;
         // Rings outward from the player: nearby colours change first.
         for (int d = 0; d <= r; d++) {
             for (int dx = -d; dx <= d; dx++) {
@@ -46,7 +46,7 @@ final class ColorRefresh {
         int end = Math.min(QUEUE.size(), index + PER_TICK);
         for (; index < end; index++) {
             long s = QUEUE.getLong(index);
-            mc.levelRenderer.setSectionDirty(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s));
+            mc.level.setSectionRangeDirty(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s), SectionPos.x(s), SectionPos.y(s), SectionPos.z(s));
         }
         if (index >= QUEUE.size()) {
             QUEUE.clear();

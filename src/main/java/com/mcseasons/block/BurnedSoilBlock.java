@@ -18,12 +18,9 @@ import net.minecraft.world.level.block.state.BlockState;
  * grow several times faster (see SaplingBlockMixin), and it slowly turns back into grass.
  */
 public class BurnedSoilBlock extends Block {
-    public static final MapCodec<BurnedSoilBlock> CODEC = simpleCodec(BurnedSoilBlock::new);
 
     public BurnedSoilBlock(Properties props) { super(props); }
 
-    @Override
-    protected MapCodec<BurnedSoilBlock> codec() { return CODEC; }
 
     /** A sapling or trunk within 3 blocks: there's no room for another tree. */
     private static boolean crowded(ServerLevel level, BlockPos at) {

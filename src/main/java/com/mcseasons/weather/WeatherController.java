@@ -14,7 +14,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -38,9 +38,9 @@ public final class WeatherController {
         ServerLevel level = server.overworld();
         SeasonState st = SeasonState.get(server);
         SeasonsConfig cfg = SeasonsConfig.get();
-        RandomSource r = level.random;
+        RandomSource r = level.getRandom();
 
-        SeasonClock.dayTime = level.getDayTime();
+        SeasonClock.dayTime = level.getOverworldClockTime();
         SeasonClock.dayOffset = st.dayOffset;
         SeasonClock.daysPerSeason = cfg.daysPerSeason;
         Season season = SeasonClock.season();
@@ -48,7 +48,7 @@ public final class WeatherController {
         SeasonClock.dormancyActive = cfg.winterDormancy && season == Season.WINTER;
 
         // --- weather decisions ---
-        if (cfg.controlWeather && level.getGameRules().getBoolean(GameRules.RULE_WEATHER_CYCLE)) {
+        if (cfg.controlWeather && level.getGameRules().get(GameRules.ADVANCE_WEATHER)) {
             if (--st.weatherTimer <= 0) decideWeather(level, st, season, r);
         }
         if (st.dryStormTicks > 0) st.dryStormTicks--;
@@ -87,7 +87,7 @@ public final class WeatherController {
         }
         // High water runs off downstream: the more surplus, the faster the rivers carry it away.
         if (st.waterBalance > 0) st.waterBalance -= st.waterBalance * st.waterBalance * 4e-6f * cfg.riverDrainRate;
-        st.waterBalance = Mth.clamp(st.waterBalance, -1f, 1f);
+        st.waterBalance = Math.clamp(st.waterBalance, -1f, 1f);
         SeasonClock.waterBalance = st.waterBalance;
 
         // --- dry lightning starts summer wildfires ---
@@ -111,13 +111,13 @@ public final class WeatherController {
         if (r.nextFloat() < RAIN_CHANCE[si]) {
             boolean thunder = r.nextFloat() < THUNDER_CHANCE[si];
             int duration = season == Season.SUMMER ? 3000 + r.nextInt(6000) : 6000 + r.nextInt(12000);
-            level.setWeatherParameters(0, duration, true, thunder);
+            level.getServer().setWeatherParameters(0, duration, true, thunder);
             st.stormPeak = 0.6f + r.nextFloat() * 0.4f;
             if (thunder) st.windAngle += (r.nextFloat() - 0.5f) * 2.0f; // storm fronts swing the wind
             st.weatherTimer = duration;
         } else {
             int duration = season == Season.SUMMER ? 18000 + r.nextInt(24000) : 12000 + r.nextInt(18000);
-            level.setWeatherParameters(duration, 0, false, false);
+            level.getServer().setWeatherParameters(duration, 0, false, false);
             st.weatherTimer = duration;
             // A dry, hot summer can brew a thunderstorm with no rain.
             if (season == Season.SUMMER && st.waterBalance < -0.3f && r.nextFloat() < 0.35f) {
@@ -143,11 +143,11 @@ public final class WeatherController {
             }
         }
         if (pos == null) return;
-        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
+        LightningBolt bolt = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
         if (bolt == null) return;
-        bolt.moveTo(Vec3.atBottomCenterOf(pos));
+        bolt.snapTo(Vec3.atBottomCenterOf(pos));
         level.addFreshEntity(bolt);
-        if (r.nextFloat() < best && level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK) && level.getBlockState(pos).isAir()
+        if (r.nextFloat() < best && level.canSpreadFireAround(pos) && level.getBlockState(pos).isAir()
                 && BaseFireBlock.canBePlacedAt(level, pos, net.minecraft.core.Direction.UP)) {
             level.setBlockAndUpdate(pos, BaseFireBlock.getState(level, pos));
         }
@@ -193,7 +193,7 @@ public final class WeatherController {
 
     public static void addMeltwater(MinecraftServer server, int layers) {
         SeasonState st = SeasonState.get(server);
-        st.waterBalance = Mth.clamp(st.waterBalance + layers * 0.000006f, -1f, 1f);
+        st.waterBalance = Math.clamp(st.waterBalance + layers * 0.000006f, -1f, 1f);
     }
 
     /** Blizzard = heavy snow storm. */

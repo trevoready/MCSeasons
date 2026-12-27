@@ -19,7 +19,7 @@ public abstract class LevelChunkMixin {
 
     /** Every block change: lets the snowpack notice when snow or its support disappears. */
     @Inject(method = "setBlockState", at = @At("RETURN"))
-    private void mcseasons$snowReact(BlockPos pos, BlockState state, boolean moved, CallbackInfoReturnable<BlockState> cir) {
+    private void mcseasons$snowReact(BlockPos pos, BlockState state, int flags, CallbackInfoReturnable<BlockState> cir) {
         BlockState old = cir.getReturnValue();
         if (old != null && level instanceof ServerLevel server) {
             SnowReactor.onBlockChanged(server, pos, old, state);

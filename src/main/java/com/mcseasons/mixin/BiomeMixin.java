@@ -17,8 +17,8 @@ public abstract class BiomeMixin {
      * brings snow to plains and forests, never to jungles or deserts. In late
      * autumn the mountains get cold first: above the descending snowline it snows (and stays).
      */
-    @Inject(method = "getTemperature(Lnet/minecraft/core/BlockPos;)F", at = @At("RETURN"), cancellable = true)
-    private void mcseasons$seasonalTemperature(BlockPos pos, CallbackInfoReturnable<Float> cir) {
+    @Inject(method = "getTemperature(Lnet/minecraft/core/BlockPos;I)F", at = @At("RETURN"), cancellable = true)
+    private void mcseasons$seasonalTemperature(BlockPos pos, int seaLevel, CallbackInfoReturnable<Float> cir) {
         float base = ((Biome) (Object) this).getBaseTemperature();
         cir.setReturnValue(cir.getReturnValueF() + SeasonClock.temperatureOffset(base) + SeasonClock.snowlineChill(pos.getY()));
     }

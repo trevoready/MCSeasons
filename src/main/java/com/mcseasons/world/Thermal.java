@@ -433,7 +433,7 @@ public final class Thermal {
         SeasonsConfig cfg = SeasonsConfig.get();
         long key = pos.asLong();
         if (cfg.lavaGlass && now.is(Blocks.LAVA) && !old.is(Blocks.LAVA)) {
-            GLASS.put(key, level.getGameTime() + 20 + level.random.nextInt(60));
+            GLASS.put(key, level.getGameTime() + 20 + level.getRandom().nextInt(60));
         }
         Source was = source(old), is = source(now);
         boolean touched = was != is || FIELD.containsKey(key);
@@ -541,7 +541,7 @@ public final class Thermal {
     }
 
     private static void smokeParticles(ServerLevel level) {
-        RandomSource r = level.random;
+        RandomSource r = level.getRandom();
         for (ThermalRoom room : ROOMS) {
             int filled = Math.min(room.smokeOrder.length, (int) room.smoke);
             if (filled <= 0) continue;

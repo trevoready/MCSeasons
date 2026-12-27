@@ -137,7 +137,7 @@ public final class AvalancheManager {
         lastReleased = released;
         ACTIVE.add(a);
         BlockPos at = new BlockPos(x, a.cells.get(0).y, z);
-        level.playSound(null, at, SoundEvents.SNOW_BREAK, SoundSource.BLOCKS, 8f, 0.3f);
+        level.playSound(null, at, com.mcseasons.ModSounds.SNOW_BREAK, SoundSource.BLOCKS, 8f, 0.3f);
         if (released > 8) level.playSound(null, at, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 3f, 0.4f); // the crack of the fracture
         return true;
     }
@@ -285,7 +285,7 @@ public final class AvalancheManager {
                     // Stopped by something it couldn't break: it bounces off and piles up against it.
                     if (tbx != c.bx) c.vx *= -0.2f; else c.vz *= -0.2f;
                     float dump = Math.min(c.mass, Math.max(1f, c.mass * 0.25f));
-                    c.mass -= SnowSystem.spill(level, c.bx, c.bz, (int) dump, c.dir(), level.random);
+                    c.mass -= SnowSystem.spill(level, c.bx, c.bz, (int) dump, c.dir(), level.getRandom());
                     break;
                 }
                 c.x = nx;
@@ -459,7 +459,7 @@ public final class AvalancheManager {
                 }
             }
         }
-        level.playSound(null, start, SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 3f, 0.5f);
+        level.playSound(null, start, com.mcseasons.ModSounds.WOOD_BREAK, SoundSource.BLOCKS, 3f, 0.5f);
         level.playSound(null, start, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 2f, 0.6f);
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SPRUCE_LEAVES.defaultBlockState()),
                 start.getX() + 0.5, start.getY() + 2, start.getZ() + 0.5, 60, 1.5, 2, 1.5, 0.2);
@@ -523,7 +523,7 @@ public final class AvalancheManager {
             e.hurt(a.level.damageSources().fallingBlock(null), Math.min(14f, 1f + force / 8f));
             double push = Math.min(1.8, 0.2 + force * 0.03);
             e.push(c.vx / Math.max(0.01f, v) * push, 0.3, c.vz / Math.max(0.01f, v) * push);
-            e.hurtMarked = true;
+            e.needsSync = true;
         }
     }
 
@@ -543,7 +543,7 @@ public final class AvalancheManager {
         if (a.steps % 5 == 0 && !a.cells.isEmpty()) {
             int n = a.cells.size();
             BlockPos mid = new BlockPos((int) (sx / n), (int) (sy / n), (int) (sz / n));
-            level.playSound(null, mid, SoundEvents.POWDER_SNOW_BREAK, SoundSource.BLOCKS, 6f, 0.3f);
+            level.playSound(null, mid, com.mcseasons.ModSounds.POWDER_SNOW_BREAK, SoundSource.BLOCKS, 6f, 0.3f);
         }
     }
 
@@ -568,14 +568,14 @@ public final class AvalancheManager {
         ServerLevel level = a.level;
         if (!level.hasChunk(c.bx >> 4, c.bz >> 4)) return;
         Direction dir = c.dir();
-        if (c.mass >= 1f) SnowSystem.spill(level, c.bx, c.bz, Math.round(c.mass), dir, level.random);
+        if (c.mass >= 1f) SnowSystem.spill(level, c.bx, c.bz, Math.round(c.mass), dir, level.getRandom());
         if (c.debris != null && !c.debris.isEmpty()) Rubble.bury(level, c.bx, c.bz, dir, c.debris);
     }
 
     /** The top of the natural ground under whatever is built or grown on it, looking down from {@code y}. */
     private static int groundBelow(ServerLevel level, int x, int z, int y) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
-        int minY = Math.max(level.getMinBuildHeight(), y - 24);
+        int minY = Math.max(level.getMinY(), y - 24);
         while (y > minY) {
             BlockState s = level.getBlockState(m.setY(y));
             if (s.is(SeasonTags.AVALANCHE_TERRAIN) && !SnowColumn.isSnow(s)) return y + 1;
@@ -587,7 +587,7 @@ public final class AvalancheManager {
     /** Like {@link SnowColumn#of} but looking down from {@code startY}, ignoring anything higher (roofs of snow sheds stay "below"). */
     static SnowColumn columnBelow(ServerLevel level, int x, int z, int startY) {
         int y = Math.min(startY, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
-        int minY = level.getMinBuildHeight();
+        int minY = level.getMinY();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
         BlockState s = level.getBlockState(m);
         while (y > minY && !SnowColumn.isSnow(s) && SnowColumn.passable(s)) {

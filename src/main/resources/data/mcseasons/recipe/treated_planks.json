@@ -7,12 +7,8 @@
     "PPP"
   ],
   "key": {
-    "P": {
-      "tag": "minecraft:planks"
-    },
-    "B": {
-      "item": "mcseasons:wood_preservative"
-    }
+    "P": "#minecraft:planks",
+    "B": "mcseasons:wood_preservative"
   },
   "result": {
     "id": "mcseasons:treated_planks",

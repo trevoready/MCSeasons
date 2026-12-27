@@ -27,12 +27,12 @@ public final class WindField {
         // Real gusts are short peaks between longer lulls.
         g = g > 0 ? g * g * 1.6 : g * 0.6;
         float amp = 0.35f + 0.5f * storm;
-        return Mth.clamp((float) (1 + amp * g), 0.25f, 2.4f);
+        return Math.clamp((float) (1 + amp * g), 0.25f, 2.4f);
     }
 
     /** Wind is weaker near the ground (log profile): about 0.35× at ground level, full strength around 10 blocks up. */
     public static float heightFactor(double heightAboveGround) {
-        return Mth.clamp(0.35f + 0.3f * (float) Math.log1p(Math.max(0, heightAboveGround)), 0.3f, 1.25f);
+        return Math.clamp(0.35f + 0.3f * (float) Math.log1p(Math.max(0, heightAboveGround)), 0.3f, 1.25f);
     }
 
     /**

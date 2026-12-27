@@ -20,9 +20,9 @@ public abstract class FlowingFluidMixin {
      * them into permanent source blocks that never dry up; not next to our meltwater.
      */
     @Redirect(method = "getNewLiquid", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/level/material/FlowingFluid;canConvertToSource(Lnet/minecraft/world/level/Level;)Z"))
-    private boolean mcseasons$noMeltSprings(FlowingFluid fluid, Level level, Level levelArg, BlockPos pos, BlockState state) {
-        if (level instanceof ServerLevel sl && (Runoff.nearTracked(sl, pos) || com.mcseasons.world.WaterSim.blocksInfiniteSource(sl, pos))) return false;
+            target = "Lnet/minecraft/world/level/material/FlowingFluid;canConvertToSource(Lnet/minecraft/server/level/ServerLevel;)Z"))
+    private boolean mcseasons$noMeltSprings(FlowingFluid fluid, ServerLevel level, ServerLevel levelArg, BlockPos pos, BlockState state) {
+        if (Runoff.nearTracked(level, pos) || com.mcseasons.world.WaterSim.blocksInfiniteSource(level, pos)) return false;
         return ((FlowingFluidInvoker) fluid).mcseasons$canConvertToSource(level);
     }
 
@@ -33,7 +33,7 @@ public abstract class FlowingFluidMixin {
      * than dropped, so after a restart, when runoff no longer holds them, vanilla dries them up.
      */
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
-    private void mcseasons$holdRunoff(Level level, BlockPos pos, FluidState state, CallbackInfo ci) {
+    private void mcseasons$holdRunoff(ServerLevel level, BlockPos pos, BlockState blockState, FluidState state, CallbackInfo ci) {
         if (level instanceof ServerLevel && !state.isSource() && (Runoff.holds(pos) || com.mcseasons.world.WaterSim.holdsFilm(pos))) {
             level.scheduleTick(pos, state.getType(), 10);
             ci.cancel();
@@ -48,7 +48,7 @@ public abstract class FlowingFluidMixin {
 
     /** Simulated water spreads by the water simulation only, never by vanilla too. */
     @Inject(method = "spread", at = @At("HEAD"), cancellable = true)
-    private void mcseasons$simulatedDoesntSpread(Level level, BlockPos pos, FluidState state, CallbackInfo ci) {
+    private void mcseasons$simulatedDoesntSpread(ServerLevel level, BlockPos pos, BlockState blockState, FluidState state, CallbackInfo ci) {
         if (level instanceof ServerLevel sl && state.is(net.minecraft.tags.FluidTags.WATER) && com.mcseasons.world.WaterSim.moves(sl, pos)) ci.cancel();
     }
 }

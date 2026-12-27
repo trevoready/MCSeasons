@@ -35,7 +35,7 @@ public final class PlayerClimate {
 
     private static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> SMOKE =
             net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,
-                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.mcseasons.SeasonsMod.MOD_ID, "smoke"));
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath(com.mcseasons.SeasonsMod.MOD_ID, "smoke"));
 
     public static void clear() {
         IN_BLIZZARD.clear();
@@ -47,7 +47,7 @@ public final class PlayerClimate {
     public static boolean blizzardAt(ServerLevel level, BlockPos pos) {
         if (!WeatherController.isBlizzard(level) || !level.canSeeSky(pos)) return false;
         Biome biome = level.getBiome(pos).value();
-        return biome.hasPrecipitation() && biome.coldEnoughToSnow(pos);
+        return biome.hasPrecipitation() && biome.coldEnoughToSnow(pos, level.getSeaLevel());
     }
 
     public static void tick(ServerLevel level) {
@@ -80,7 +80,7 @@ public final class PlayerClimate {
             float felt = FELT.getOrDefault(p.getUUID(), 10f);
 
             Biome biome = level.getBiome(head).value();
-            boolean snowyHere = biome.hasPrecipitation() && biome.coldEnoughToSnow(head);
+            boolean snowyHere = biome.hasPrecipitation() && biome.coldEnoughToSnow(head, level.getSeaLevel());
             boolean inBlizzard = blizzard && snowyHere && exposed && !warm;
             // Bitter cold freezes you too, storm or not; leather armour keeps it off (vanilla's own rule).
             boolean bitter = cfg.temperature && exposed && !warm && felt < cfg.freezingTemperature;
@@ -93,13 +93,13 @@ public final class PlayerClimate {
 
             if (cfg.smoke && cfg.smokeDamage && time % 40 == 0 && Thermal.smoky(level, head)) {
                 p.hurt(new net.minecraft.world.damagesource.DamageSource(
-                        level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).getHolderOrThrow(SMOKE)), 1f);
+                        level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).getOrThrow(SMOKE)), 1f);
             }
 
             if (exposed && SeasonClock.storm > 0.6f && time % 5 == 0 && !p.getAbilities().flying) {
                 double f = 0.04 * SeasonClock.storm;
                 p.push(SeasonClock.windX * f, 0, SeasonClock.windZ * f);
-                p.hurtMarked = true;
+                p.needsSync = true;
             }
         }
     }

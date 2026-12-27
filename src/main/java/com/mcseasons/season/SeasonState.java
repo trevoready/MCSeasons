@@ -6,19 +6,20 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.state.BlockState;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 /** Persistent world data: season offset, weather memory and water-sim bookkeeping. */
 public class SeasonState extends SavedData {
-    public static final SavedData.Factory<SeasonState> FACTORY =
-            new SavedData.Factory<>(SeasonState::new, SeasonState::load, null);
+    /** Saved as data/mcseasons/state.dat. No data fixer (Fabric allows that for mod data). */
+    public static final SavedDataType<SeasonState> TYPE = new SavedDataType<>(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("mcseasons", "state"),
+            SeasonState::new, CompoundTag.CODEC.xmap(SeasonState::load, SeasonState::save), null);
 
     public int dayOffset;
     public float waterBalance;
@@ -71,11 +72,11 @@ public class SeasonState extends SavedData {
     public int runoffCount() { return runoff.size() + streams.size(); }
 
     public static SeasonState get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "mcseasons");
+        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
     }
 
-    @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
         tag.putInt("dayOffset", dayOffset);
         tag.putFloat("waterBalance", waterBalance);
         tag.putFloat("daysSinceRain", daysSinceRain);
@@ -139,43 +140,41 @@ public class SeasonState extends SavedData {
         return tag;
     }
 
-    public static SeasonState load(CompoundTag tag, HolderLookup.Provider registries) {
+    public static SeasonState load(CompoundTag tag) {
         SeasonState s = new SeasonState();
-        s.dayOffset = tag.getInt("dayOffset");
-        s.waterBalance = tag.getFloat("waterBalance");
-        s.daysSinceRain = tag.getFloat("daysSinceRain");
-        s.windAngle = tag.getFloat("windAngle");
-        s.windStrength = tag.getFloat("windStrength");
-        s.storm = tag.getFloat("storm");
-        s.stormPeak = tag.contains("stormPeak") ? tag.getFloat("stormPeak") : 0.8f;
-        s.weatherTimer = tag.getInt("weatherTimer");
-        s.dryStormTicks = tag.getInt("dryStormTicks");
-        for (long l : tag.getLongArray("flooded")) s.flooded.add(l);
-        for (long l : tag.getLongArray("dried")) s.dried.add(l);
-        for (long l : tag.getLongArray("runoff")) s.runoff.add(l);
-        for (long l : tag.getLongArray("streams")) s.streams.add(l);
-        long[] rk = tag.getLongArray("rotPos");
-        int[] rv = tag.getIntArray("rotVal");
+        s.dayOffset = tag.getIntOr("dayOffset", 0);
+        s.waterBalance = tag.getFloatOr("waterBalance", 0f);
+        s.daysSinceRain = tag.getFloatOr("daysSinceRain", 0f);
+        s.windAngle = tag.getFloatOr("windAngle", 0f);
+        s.windStrength = tag.getFloatOr("windStrength", 0f);
+        s.storm = tag.getFloatOr("storm", 0f);
+        s.stormPeak = tag.contains("stormPeak") ? tag.getFloatOr("stormPeak", 0.8f) : 0.8f;
+        s.weatherTimer = tag.getIntOr("weatherTimer", 0);
+        s.dryStormTicks = tag.getIntOr("dryStormTicks", 0);
+        for (long l : tag.getLongArray("flooded").orElse(new long[0])) s.flooded.add(l);
+        for (long l : tag.getLongArray("dried").orElse(new long[0])) s.dried.add(l);
+        for (long l : tag.getLongArray("runoff").orElse(new long[0])) s.runoff.add(l);
+        for (long l : tag.getLongArray("streams").orElse(new long[0])) s.streams.add(l);
+        long[] rk = tag.getLongArray("rotPos").orElse(new long[0]);
+        int[] rv = tag.getIntArray("rotVal").orElse(new int[0]);
         for (int i = 0; i < Math.min(rk.length, rv.length); i++) s.rot.put(rk[i], Float.intBitsToFloat(rv[i]));
-        for (long l : tag.getLongArray("treated")) s.treated.add(l);
-        for (long l : tag.getLongArray("placedWood")) s.placedWood.add(l);
-        long[] pk = tag.getLongArray("packedPos");
-        int[] pv = tag.getIntArray("packedVal");
+        for (long l : tag.getLongArray("treated").orElse(new long[0])) s.treated.add(l);
+        for (long l : tag.getLongArray("placedWood").orElse(new long[0])) s.placedWood.add(l);
+        long[] pk = tag.getLongArray("packedPos").orElse(new long[0]);
+        int[] pv = tag.getIntArray("packedVal").orElse(new int[0]);
         for (int i = 0; i < Math.min(pk.length, pv.length); i++) s.packed.put(pk[i], Float.intBitsToFloat(pv[i]));
-        long[] gk = tag.getLongArray("groundPos");
-        int[] gv = tag.getIntArray("groundVal");
+        long[] gk = tag.getLongArray("groundPos").orElse(new long[0]);
+        int[] gv = tag.getIntArray("groundVal").orElse(new int[0]);
         for (int i = 0; i < Math.min(gk.length, gv.length); i++) s.groundwater.put(gk[i], Float.intBitsToFloat(gv[i]));
-        for (long l : tag.getLongArray("springs")) s.springs.add(l);
-        var blocks = BuiltInRegistries.BLOCK.asLookup();
-        for (Tag t : tag.getList("rubble", Tag.TAG_COMPOUND)) {
-            CompoundTag c = (CompoundTag) t;
+        for (long l : tag.getLongArray("springs").orElse(new long[0])) s.springs.add(l);
+        var blocks = BuiltInRegistries.BLOCK;
+        for (CompoundTag c : tag.getListOrEmpty("rubble").compoundStream().toList()) {
             List<BlockState> list = new ArrayList<>();
-            for (Tag b : c.getList("b", Tag.TAG_COMPOUND)) list.add(NbtUtils.readBlockState(blocks, (CompoundTag) b));
-            if (!list.isEmpty()) s.rubble.put(c.getLong("p"), list);
+            for (CompoundTag b : c.getListOrEmpty("b").compoundStream().toList()) list.add(NbtUtils.readBlockState(blocks, b));
+            if (!list.isEmpty()) s.rubble.put(c.getLongOr("p", 0L), list);
         }
-        for (Tag t : tag.getList("buriedPlants", Tag.TAG_COMPOUND)) {
-            CompoundTag c = (CompoundTag) t;
-            s.buriedPlants.put(c.getLong("mcseasonsPos"), NbtUtils.readBlockState(blocks, c));
+        for (CompoundTag c : tag.getListOrEmpty("buriedPlants").compoundStream().toList()) {
+            s.buriedPlants.put(c.getLongOr("mcseasonsPos", 0L), NbtUtils.readBlockState(blocks, c));
         }
         return s;
     }

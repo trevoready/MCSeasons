@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class LavaFluidMixin {
     /** Sand touching lava fuses into glass, so a lava pool in the desert sits in a glass bowl. */
     @Inject(method = "randomTick", at = @At("HEAD"))
-    private void mcseasons$glass(Level level, BlockPos pos, FluidState state, RandomSource random, CallbackInfo ci) {
+    private void mcseasons$glass(net.minecraft.server.level.ServerLevel level, BlockPos pos, FluidState state, RandomSource random, CallbackInfo ci) {
         if (level instanceof ServerLevel server) Thermal.lavaTick(server, pos, random);
     }
 }

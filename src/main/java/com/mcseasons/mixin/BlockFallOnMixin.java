@@ -17,9 +17,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class BlockFallOnMixin {
     /** Landing hard on snow shakes the snowpack. */
     @Inject(method = "fallOn", at = @At("HEAD"))
-    private void mcseasons$heavyLanding(Level level, BlockState state, BlockPos pos, Entity entity, float fallDistance, CallbackInfo ci) {
+    private void mcseasons$heavyLanding(Level level, BlockState state, BlockPos pos, Entity entity, double fallDistance, CallbackInfo ci) {
         if (fallDistance > 3f && SnowColumn.isSnow(state) && level instanceof ServerLevel server) {
-            SnowReactor.disturb(server, pos, Math.min(0.8f, fallDistance * 0.05f));
+            SnowReactor.disturb(server, pos, Math.min(0.8f, (float) fallDistance * 0.05f));
         }
     }
 }

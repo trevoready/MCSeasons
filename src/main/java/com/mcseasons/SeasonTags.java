@@ -1,7 +1,7 @@
 package com.mcseasons;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 
@@ -34,6 +34,6 @@ public final class SeasonTags {
     public static final TagKey<Block> CONDUCTS_HEAT = tag("conducts_heat");
 
     private static TagKey<Block> tag(String name) {
-        return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(SeasonsMod.MOD_ID, name));
+        return TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(SeasonsMod.MOD_ID, name));
     }
 }

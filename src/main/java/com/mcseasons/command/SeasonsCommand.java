@@ -9,13 +9,13 @@ import com.mcseasons.world.AvalancheManager;
 import com.mcseasons.world.SnowColumn;
 import com.mcseasons.world.WorldSim;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.FloatArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.FloatArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -31,39 +31,39 @@ public final class SeasonsCommand {
     public static void register(CommandDispatcher<CommandSourceStack> d) {
         d.register(Commands.literal("seasons")
                 .then(Commands.literal("info").executes(SeasonsCommand::info))
-                .then(Commands.literal("set").requires(s -> s.hasPermission(2))
-                        .then(Commands.argument("season", StringArgumentType.word())
-                                .suggests((c, b) -> SharedSuggestionProvider.suggest(
-                                        Arrays.stream(Season.values()).map(s -> s.name().toLowerCase(Locale.ROOT)), b))
+                .then(Commands.literal("set").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                        .then(Commands.argument("season", StringArgument.word())
+                                .suggests(net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(
+                                        Arrays.stream(Season.values()).map(s -> s.name().toLowerCase(Locale.ROOT)), b)))
                                 .executes(SeasonsCommand::setSeason)))
-                .then(Commands.literal("storm").requires(s -> s.hasPermission(2))
-                        .then(Commands.argument("intensity", FloatArgumentType.floatArg(0, 1))
+                .then(Commands.literal("storm").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                        .then(Commands.argument("intensity", FloatArgument.floatArg(0, 1))
                                 .executes(SeasonsCommand::storm)))
-                .then(Commands.literal("clear").requires(s -> s.hasPermission(2)).executes(SeasonsCommand::clear))
-                .then(Commands.literal("drystorm").requires(s -> s.hasPermission(2)).executes(SeasonsCommand::dryStorm))
-                .then(Commands.literal("wind").requires(s -> s.hasPermission(2))
-                        .then(Commands.argument("degrees", FloatArgumentType.floatArg())
-                                .then(Commands.argument("strength", FloatArgumentType.floatArg(0, 2))
+                .then(Commands.literal("clear").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS)).executes(SeasonsCommand::clear))
+                .then(Commands.literal("drystorm").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS)).executes(SeasonsCommand::dryStorm))
+                .then(Commands.literal("wind").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                        .then(Commands.argument("degrees", FloatArgument.floatArg())
+                                .then(Commands.argument("strength", FloatArgument.floatArg(0, 2))
                                         .executes(SeasonsCommand::wind))))
-                .then(Commands.literal("water").requires(s -> s.hasPermission(2))
-                        .then(Commands.argument("balance", FloatArgumentType.floatArg(-1, 1))
+                .then(Commands.literal("water").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                        .then(Commands.argument("balance", FloatArgument.floatArg(-1, 1))
                                 .executes(SeasonsCommand::water)))
-                .then(Commands.literal("avalanche").requires(s -> s.hasPermission(2))
-                        .then(Commands.argument("layers", IntegerArgumentType.integer(1, 200))
+                .then(Commands.literal("avalanche").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                        .then(Commands.argument("layers", IntegerArgument.integer(1, 200))
                                 .executes(SeasonsCommand::avalanche)))
-                .then(Commands.literal("simulate").requires(s -> s.hasPermission(2))
-                        .then(Commands.argument("columns", IntegerArgumentType.integer(1, 2_000_000))
+                .then(Commands.literal("simulate").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                        .then(Commands.argument("columns", IntegerArgument.integer(1, 2_000_000))
                                 .executes(SeasonsCommand::simulate)))
                 .then(Commands.literal("temperature").executes(SeasonsCommand::temperature))
-                .then(Commands.literal("heatmap").requires(s -> s.hasPermission(2)).executes(SeasonsCommand::heatmap))
-                .then(Commands.literal("snowstats").requires(s -> s.hasPermission(2)).executes(SeasonsCommand::snowStats))
-                .then(Commands.literal("profile").requires(s -> s.hasPermission(2)).executes(SeasonsCommand::profile))
-                .then(Commands.literal("config").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("heatmap").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS)).executes(SeasonsCommand::heatmap))
+                .then(Commands.literal("snowstats").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS)).executes(SeasonsCommand::snowStats))
+                .then(Commands.literal("profile").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS)).executes(SeasonsCommand::profile))
+                .then(Commands.literal("config").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .executes(SeasonsCommand::listConfig)
-                        .then(Commands.argument("key", StringArgumentType.word())
-                                .suggests((c, b) -> SharedSuggestionProvider.suggest(SeasonsConfig.keys(), b))
+                        .then(Commands.argument("key", StringArgument.word())
+                                .suggests(net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(SeasonsConfig.keys(), b)))
                                 .executes(SeasonsCommand::getConfig)
-                                .then(Commands.argument("value", StringArgumentType.word())
+                                .then(Commands.argument("value", StringArgument.word())
                                         .executes(SeasonsCommand::setConfig))))
         );
     }
@@ -125,7 +125,7 @@ public final class SeasonsCommand {
     private static int setSeason(CommandContext<CommandSourceStack> c) {
         Season target;
         try {
-            target = Season.valueOf(StringArgumentType.getString(c, "season").toUpperCase(Locale.ROOT));
+            target = Season.valueOf(StringArgument.getString(c, "season").toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             c.getSource().sendFailure(Component.literal("Unknown season"));
             return 0;
@@ -144,14 +144,14 @@ public final class SeasonsCommand {
     }
 
     private static int storm(CommandContext<CommandSourceStack> c) {
-        float i = FloatArgumentType.getFloat(c, "intensity");
+        float i = FloatArgument.getFloat(c, "intensity");
         ServerLevel level = c.getSource().getServer().overworld();
         SeasonState st = SeasonState.get(c.getSource().getServer());
         // Without thunder the sky settles at 0.4 x the peak: pick the peak that holds this intensity.
         st.stormPeak = i > 0.5f ? i : i / 0.4f;
         st.storm = i;
         st.weatherTimer = 12000;
-        level.setWeatherParameters(0, 12000, true, i > 0.5f);
+        level.getServer().setWeatherParameters(0, 12000, true, i > 0.5f);
         say(c, "Storm started at intensity " + i);
         return 1;
     }
@@ -161,7 +161,7 @@ public final class SeasonsCommand {
         st.storm = 0;
         st.dryStormTicks = 0;
         st.weatherTimer = 12000;
-        c.getSource().getServer().overworld().setWeatherParameters(12000, 0, false, false);
+        c.getSource().getServer().setWeatherParameters(12000, 0, false, false);
         say(c, "Weather cleared");
         return 1;
     }
@@ -175,8 +175,8 @@ public final class SeasonsCommand {
 
     private static int wind(CommandContext<CommandSourceStack> c) {
         SeasonState st = SeasonState.get(c.getSource().getServer());
-        st.windAngle = (float) Math.toRadians(FloatArgumentType.getFloat(c, "degrees"));
-        st.windStrength = FloatArgumentType.getFloat(c, "strength");
+        st.windAngle = (float) Math.toRadians(FloatArgument.getFloat(c, "degrees"));
+        st.windStrength = FloatArgument.getFloat(c, "strength");
         st.windOverrideTicks = 6000;
         say(c, "Wind set for 5 minutes (0° = east, 90° = south)");
         return 1;
@@ -184,7 +184,7 @@ public final class SeasonsCommand {
 
     private static int water(CommandContext<CommandSourceStack> c) {
         SeasonState st = SeasonState.get(c.getSource().getServer());
-        st.waterBalance = FloatArgumentType.getFloat(c, "balance");
+        st.waterBalance = FloatArgument.getFloat(c, "balance");
         st.setDirty();
         say(c, "Water balance set to " + st.waterBalance);
         return 1;
@@ -193,7 +193,7 @@ public final class SeasonsCommand {
     private static int avalanche(CommandContext<CommandSourceStack> c) {
         // Works from a player or from /execute positioned ... rotated ... (consoles, command blocks).
         Direction dir = Direction.fromYRot(c.getSource().getRotation().y);
-        int layers = IntegerArgumentType.getInteger(c, "layers");
+        int layers = IntegerArgument.getInteger(c, "layers");
         var pos = c.getSource().getPosition();
         int x = Mth.floor(pos.x) + dir.getStepX() * 2, z = Mth.floor(pos.z) + dir.getStepZ() * 2;
         if (!AvalancheManager.start(c.getSource().getLevel(), x, z, layers, dir)) {
@@ -206,7 +206,7 @@ public final class SeasonsCommand {
 
     private static int simulate(CommandContext<CommandSourceStack> c) {
         ServerLevel level = c.getSource().getServer().overworld();
-        int columns = IntegerArgumentType.getInteger(c, "columns");
+        int columns = IntegerArgument.getInteger(c, "columns");
         int x = Mth.floor(c.getSource().getPosition().x), z = Mth.floor(c.getSource().getPosition().z);
         CommandSourceStack src = c.getSource();
         // Run over the next ticks (20 ms each) so a big fast-forward can't stall the server.
@@ -268,7 +268,7 @@ public final class SeasonsCommand {
     }
 
     private static int getConfig(CommandContext<CommandSourceStack> c) {
-        String key = StringArgumentType.getString(c, "key");
+        String key = StringArgument.getString(c, "key");
         try {
             say(c, key + " = " + SeasonsConfig.getValue(key));
             return 1;
@@ -279,8 +279,8 @@ public final class SeasonsCommand {
     }
 
     private static int setConfig(CommandContext<CommandSourceStack> c) {
-        String key = StringArgumentType.getString(c, "key");
-        String value = StringArgumentType.getString(c, "value");
+        String key = StringArgument.getString(c, "key");
+        String value = StringArgument.getString(c, "value");
         try {
             if (key.equals("daysPerSeason")) {
                 // Keep the same point in the year rather than jumping to another season.

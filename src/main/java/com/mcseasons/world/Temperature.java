@@ -30,7 +30,7 @@ public final class Temperature {
 
     /** Outdoor air here, in the shade, with no buildings or fires around. */
     public static float ambient(Level level, BlockPos pos) {
-        if (level.dimensionType().ultraWarm()) return NETHER;
+        if (level.environmentAttributes().getDimensionValue(net.minecraft.world.attribute.EnvironmentAttributes.WATER_EVAPORATES)) return NETHER;
         if (level.dimension() == Level.END) return END;
         return fromBiome(Climate.now(level.getBiome(pos).value(), pos));
     }

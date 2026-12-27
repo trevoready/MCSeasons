@@ -3,12 +3,9 @@ package com.mcseasons.client;
 import com.mcseasons.net.HeatmapPayload;
 import com.mcseasons.world.Temperature;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.Camera;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
@@ -29,14 +26,13 @@ public final class HeatmapRenderer {
         temps = new float[0];
     }
 
-    public static void render(WorldRenderContext ctx) {
-        if (positions.length == 0 || ctx.matrixStack() == null) return;
+    public static void render(LevelSubmitContext ctx) {
+        if (positions.length == 0) return;
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
-        Camera cam = ctx.camera();
-        Vec3 cp = cam.getPosition();
-        PoseStack ps = ctx.matrixStack();
-        MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+        var cam = ctx.levelState().cameraRenderState;
+        Vec3 cp = cam.pos;
+        PoseStack ps = ctx.poseStack();
         for (int i = 0; i < positions.length; i++) {
             long k = positions[i];
             double dx = BlockPos.getX(k) + 0.5 - cp.x, dy = BlockPos.getY(k) + 0.5 - cp.y, dz = BlockPos.getZ(k) + 0.5 - cp.z;
@@ -44,12 +40,13 @@ public final class HeatmapRenderer {
             String s = String.valueOf(Math.round(Temperature.display(temps[i])));
             ps.pushPose();
             ps.translate(dx, dy, dz);
-            ps.mulPose(cam.rotation());
+            ps.last().pose().rotate(cam.orientation);
             ps.scale(0.04f, -0.04f, 0.04f);
-            font.drawInBatch(s, -font.width(s) / 2f, -4, ClientTemperature.color(temps[i]), false, ps.last().pose(), buf,
-                    Font.DisplayMode.SEE_THROUGH, 0x50000000, LightTexture.FULL_BRIGHT);
+            ctx.submitNodeCollector().submitText(ps, -font.width(s) / 2f, -4,
+                    net.minecraft.util.FormattedCharSequence.forward(s, net.minecraft.network.chat.Style.EMPTY), false,
+                    Font.DisplayMode.SEE_THROUGH, net.minecraft.util.LightCoordsUtil.FULL_BRIGHT,
+                    0xFF000000 | ClientTemperature.color(temps[i]), 0x50000000, 0);
             ps.popPose();
         }
-        buf.endBatch();
     }
 }

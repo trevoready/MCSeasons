@@ -2,9 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "#": {
-      "item": "mcseasons:treated_planks"
-    }
+    "#": "mcseasons:treated_planks"
   },
   "pattern": [
     "###",

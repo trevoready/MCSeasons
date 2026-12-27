@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "mcseasons:item/burned_soil",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -10858936
+      }
+    ]
+  }
+}

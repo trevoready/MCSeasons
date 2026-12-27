@@ -58,7 +58,7 @@ public final class ClientThermals {
         if (s.is(Blocks.MAGMA_BLOCK)) return 0.4;
         if (s.is(BlockTags.ICE) || s.is(Blocks.SNOW_BLOCK) || s.is(Blocks.SNOW) || s.is(Blocks.POWDER_SNOW)) return -0.5;
         // Sun-baked sand makes gentle thermals on a clear day.
-        if ((s.is(BlockTags.SAND) || s.is(BlockTags.TERRACOTTA)) && level.isDay() && !level.isRaining()) return 0.12;
+        if ((s.is(BlockTags.SAND) || s.is(BlockTags.TERRACOTTA)) && level.isBrightOutside() && !level.isRaining()) return 0.12;
         return 0;
     }
 }

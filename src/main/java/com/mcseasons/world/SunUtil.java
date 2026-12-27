@@ -11,10 +11,10 @@ public final class SunUtil {
     private SunUtil() {}
 
     public static boolean isSunlit(ServerLevel level, BlockPos pos) {
-        if (!level.isDay() || level.isRaining()) return false;
+        if (!level.isBrightOutside() || level.isRaining()) return false;
         if (level.getBrightness(LightLayer.SKY, pos) < 15) return false; // under trees / overhangs
-        // getTimeOfDay: 0 = noon, 0.25 = sunset, 0.75 = sunrise. Sun rises in +X (east).
-        float angle = level.getTimeOfDay(1f) * Mth.TWO_PI;
+        // Sun angle: 0 = noon, a quarter turn = sunset, three quarters = sunrise. Sun rises in +X (east).
+        float angle = level.environmentAttributes().getDimensionValue(net.minecraft.world.attribute.EnvironmentAttributes.SUN_ANGLE) * Mth.DEG_TO_RAD;
         double dx = -Mth.sin(angle);
         double dy = Mth.cos(angle);
         if (dy < 0.12) return false; // sun too low: long shadows everywhere

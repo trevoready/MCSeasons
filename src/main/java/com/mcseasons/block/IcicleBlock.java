@@ -36,7 +36,6 @@ import org.jetbrains.annotations.Nullable;
  * hurting whatever is underneath, and shatters on landing.
  */
 public class IcicleBlock extends Block implements Fallable {
-    public static final MapCodec<IcicleBlock> CODEC = simpleCodec(IcicleBlock::new);
     public static final IntegerProperty SIZE = IntegerProperty.create("size", 0, 3);
     public static final int SEGMENT = 3;
 
@@ -52,8 +51,6 @@ public class IcicleBlock extends Block implements Fallable {
         registerDefaultState(stateDefinition.any().setValue(SIZE, 0));
     }
 
-    @Override
-    protected MapCodec<IcicleBlock> codec() { return CODEC; }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
@@ -62,7 +59,7 @@ public class IcicleBlock extends Block implements Fallable {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-        Vec3 off = state.getOffset(level, pos);
+        Vec3 off = state.getOffset(pos);
         return SHAPES[state.getValue(SIZE)].move(off.x, off.y, off.z);
     }
 
@@ -82,10 +79,10 @@ public class IcicleBlock extends Block implements Fallable {
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, Direction dir, BlockState neighbor, LevelAccessor level,
-                                     BlockPos pos, BlockPos neighborPos) {
+    protected BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader level, net.minecraft.world.level.ScheduledTickAccess ticks,
+                                     BlockPos pos, Direction dir, BlockPos neighborPos, BlockState neighbor, RandomSource random) {
         if (dir == Direction.UP && !state.canSurvive(level, pos)) {
-            level.scheduleTick(pos, this, 1);
+            ticks.scheduleTick(pos, this, 1);
         } else if (dir == Direction.DOWN && state.getValue(SIZE) == SEGMENT && !(neighbor.getBlock() instanceof IcicleBlock)) {
             return state.setValue(SIZE, 2); // the tip below broke off: this segment is the tip now
         }
@@ -110,35 +107,36 @@ public class IcicleBlock extends Block implements Fallable {
     @Override
     protected void onProjectileHit(Level level, BlockState state, BlockHitResult hit, Projectile projectile) {
         if (level instanceof ServerLevel sl && projectile.getDeltaMovement().length() > 0.5) {
-            sl.playSound(null, hit.getBlockPos(), SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 0.7f, 1.6f);
+            sl.playSound(null, hit.getBlockPos(), com.mcseasons.ModSounds.GLASS_BREAK, SoundSource.BLOCKS, 0.7f, 1.6f);
             Icicles.drop(sl, hit.getBlockPos());
         }
     }
 
     /** Brushing past an icicle snaps it off. */
     @Override
-    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
-        if (level.isClientSide || !(entity instanceof LivingEntity)) return;
+    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity,
+                                net.minecraft.world.entity.InsideBlockEffectApplier effects, boolean precise) {
+        if (level.isClientSide() || !(entity instanceof LivingEntity)) return;
         if (entity.getDeltaMovement().horizontalDistanceSqr() < 0.004) return;
         if (!getShape(state, level, pos, CollisionContext.empty()).bounds().move(pos).intersects(entity.getBoundingBox())) return;
-        level.playSound(null, pos, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 0.6f, 1.7f);
+        level.playSound(null, pos, com.mcseasons.ModSounds.GLASS_BREAK, SoundSource.BLOCKS, 0.6f, 1.7f);
         level.destroyBlock(pos, false, entity);
     }
 
     @Override
     public void onBrokenAfterFall(Level level, BlockPos pos, FallingBlockEntity entity) {
-        if (level.isClientSide) return;
+        if (level.isClientSide()) return;
         level.levelEvent(2001, pos, Block.getId(entity.getBlockState()));
-        level.playSound(null, pos, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 0.8f, 1.3f + level.random.nextFloat() * 0.4f);
+        level.playSound(null, pos, com.mcseasons.ModSounds.GLASS_BREAK, SoundSource.BLOCKS, 0.8f, 1.3f + level.getRandom().nextFloat() * 0.4f);
     }
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         int size = state.getValue(SIZE);
         if (size == SEGMENT || random.nextInt(12) != 0) return;
-        if (!level.isDay() || level.isRaining()) return; // meltwater runs in daytime
+        if (!level.isBrightOutside() || level.isRaining()) return; // meltwater runs in daytime
         double tipY = switch (size) { case 0 -> 0.66; case 1 -> 0.3; default -> 0.02; };
-        Vec3 off = state.getOffset(level, pos);
+        Vec3 off = state.getOffset(pos);
         level.addParticle(ParticleTypes.DRIPPING_WATER, pos.getX() + 0.5 + off.x, pos.getY() + tipY, pos.getZ() + 0.5 + off.z, 0, 0, 0);
     }
 }

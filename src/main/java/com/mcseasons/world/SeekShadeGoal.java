@@ -28,7 +28,7 @@ public class SeekShadeGoal extends Goal {
     private boolean hotMidday() {
         if (!SeasonsConfig.get().animalsSeekShade || !SeasonsConfig.get().temperature) return false;
         if (!(mob.level() instanceof ServerLevel level) || level.isRaining()) return false;
-        long t = Math.floorMod(level.getDayTime(), 24000L); // 6000 = noon
+        long t = Math.floorMod(level.getOverworldClockTime(), 24000L); // 6000 = noon
         if (t < 4500 || t > 9500) return false;
         return Temperature.ambient(level, mob.blockPosition()) >= SeasonsConfig.get().shadeTemperature;
     }

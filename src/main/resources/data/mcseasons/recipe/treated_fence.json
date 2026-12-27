@@ -6,12 +6,8 @@
     "W#W"
   ],
   "key": {
-    "W": {
-      "item": "mcseasons:treated_planks"
-    },
-    "#": {
-      "item": "minecraft:stick"
-    }
+    "W": "mcseasons:treated_planks",
+    "#": "minecraft:stick"
   },
   "result": {
     "id": "mcseasons:treated_fence",

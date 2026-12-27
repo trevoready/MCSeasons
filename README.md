@@ -1,4 +1,4 @@
-# MC Seasons (Fabric 1.21.1)
+# MC Seasons (Fabric 26.4.1 and 1.21.1)
 
 Seasons with weather that changes the world: wind-blown leaves, snow that loads roofs and slides
 into avalanches, rivers that flood and dry up, ice that forms from the shore in, wildfires that run with the wind,
@@ -199,12 +199,14 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 - `/seasons profile`: snow depth and surface height of the 40 columns downwind of you, to see the shape of a drift
 
 ## Building
-Gradle needs **JDK 25** to run (Loom 1.20). The mod itself targets Java 21.
+Gradle needs **JDK 25** to run (Loom 1.20). The 26.4.1 build targets Java 25; the 1.21.1 build targets Java 21.
 ```
 set JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot
-gradlew build        # jar in build/libs
+gradlew build        # 26.4.1 jar in build/libs
 gradlew runClient    # dev client
+gradlew buildAll     # jars for every supported version in release/
 ```
+`master` targets the latest Minecraft. Older versions live on branches (`mc/1.21.1`), checked out as git worktrees next to this folder: `../MCSeasons-1.21.1` and `../Microparts-1.21.1` (`git worktree add ../MCSeasons-1.21.1 mc/1.21.1`). `buildAll` publishes each Microparts version to the local Maven repository, builds each version and copies the jars to `release/` as `mcseasons-<version>+mc<minecraft>.jar`. Fixes made on `master` need cherry-picking onto `mc/1.21.1`.
 
 ## How it works
 Weather acts on every ticking chunk in the overworld, the same chunks vanilla random-ticks (`ServerLevelMixin` → `WorldSim`), a few random columns per chunk per tick. The cost scales with the loaded area and is set by `columnsPerChunkPerTick`.

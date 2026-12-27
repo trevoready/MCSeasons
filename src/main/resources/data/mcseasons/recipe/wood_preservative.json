@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "mcseasons:tree_sap"
-    },
-    {
-      "tag": "minecraft:coals"
-    }
+    "mcseasons:tree_sap",
+    "#minecraft:coals"
   ],
   "result": {
     "id": "mcseasons:wood_preservative",

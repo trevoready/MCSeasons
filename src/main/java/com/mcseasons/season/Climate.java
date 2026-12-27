@@ -11,9 +11,12 @@ public final class Climate {
     /** Freezing point, in biome-temperature units. */
     public static final float FREEZE = 0.15f;
 
+    /** Overworld sea level; vanilla's height lapse rate starts above it. Set when the server starts. */
+    public static volatile int seaLevel = 63;
+
     /** Season-adjusted temperature at a spot (vanilla's height lapse rate included). */
     public static float at(Biome biome, BlockPos pos) {
-        return ((BiomeInvoker) (Object) biome).mcseasons$getTemperature(pos);
+        return ((BiomeInvoker) (Object) biome).mcseasons$getTemperature(pos, seaLevel);
     }
 
     /** As {@link #at}, plus the day/night swing. */

@@ -138,7 +138,7 @@ public final class LeafSystem {
      */
     private static float stormStrip(float push) {
         if (SeasonClock.season() != com.mcseasons.season.Season.AUTUMN) return 0f;
-        return 0.35f * Mth.clamp((push - 0.55f) * SeasonsConfig.get().stormWind, 0f, 1f);
+        return 0.35f * Math.clamp((push - 0.55f) * SeasonsConfig.get().stormWind, 0f, 1f);
     }
 
     /** Push needed to move a leaf on the ground: wet leaves stick, so only a gale moves them. */
@@ -350,7 +350,7 @@ public final class LeafSystem {
             if (nx == cx && nz == cz) continue;
             if (!level.hasChunk(nx >> 4, nz >> 4)) return;
             BlockPos np = new BlockPos(nx, wy, nz);
-            if (level.getFluidState(np).is(FluidTags.WATER) && !level.getBlockState(np.above()).blocksMotion()) {
+            if (level.getFluidState(np).is(FluidTags.WATER) && !level.getBlockState(np.above()).isSolid()) {
                 cx = nx;
                 cz = nz;
                 continue;

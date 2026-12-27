@@ -33,7 +33,7 @@ public final class Terrain {
         long key = (long) x << 32 | (z & 0xFFFFFFFFL);
         int cached = GROUND.get(key);
         if (cached != Integer.MIN_VALUE) return cached;
-        int minY = level.getMinBuildHeight();
+        int minY = level.getMinY();
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
         y = skipLoose(level, m, y, minY);

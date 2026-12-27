@@ -44,7 +44,7 @@ public final class Heat {
             if (k == last || k == target) continue;
             last = k;
             BlockState s = level.getBlockState(m);
-            if (s.isSolidRender(level, m) && !SnowColumn.isSnow(s)) {
+            if (s.isSolidRender() && !SnowColumn.isSnow(s)) {
                 f *= 0.2f;
                 if (f < 0.01f) return 0f;
             }

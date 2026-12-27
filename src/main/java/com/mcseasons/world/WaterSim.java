@@ -162,7 +162,7 @@ public final class WaterSim {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
         if (solid(level.getBlockState(m))) return null;
         int sea = level.getSeaLevel() - 1;
-        int min = level.getMinBuildHeight();
+        int min = level.getMinY();
         while (y > min) {
             m.setY(y - 1);
             BlockState s = level.getBlockState(m);
@@ -265,7 +265,7 @@ public final class WaterSim {
         int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
         BlockState s = level.getBlockState(new BlockPos(x, topY, z));
         // Shallow flowing water (ours, or runoff passing) lies on the ground: look under it.
-        while (s.is(Blocks.WATER) && !s.getFluidState().isSource() && topY > level.getMinBuildHeight()) {
+        while (s.is(Blocks.WATER) && !s.getFluidState().isSource() && topY > level.getMinY()) {
             s = level.getBlockState(new BlockPos(x, --topY, z));
         }
         BlockPos top = new BlockPos(x, topY, z);
@@ -338,7 +338,7 @@ public final class WaterSim {
      * with matching odds: the volume comes out right on average, at any sweep rate.
      */
     private static void rainOnLand(ServerLevel level, int x, int z, BlockState s, float rain, RandomSource r) {
-        float wet = Mth.clamp((SeasonClock.waterBalance + 1f) / 2f, 0f, 1f);
+        float wet = Math.clamp((SeasonClock.waterBalance + 1f) / 2f, 0f, 1f);
         float runoff = rain * runoffCoefficient(s) * (0.4f + 0.6f * wet);
         if (r.nextFloat() < runoff / RAIN_PARCEL) Runoff.addRain(level, x, z, RAIN_PARCEL);
         if (enabled() && (soaks(s) || s.is(Blocks.MUD) || SnowColumn.isSnow(s))) Groundwater.recharge(level, x, z, rain - runoff); // the rest soaks in
@@ -454,7 +454,7 @@ public final class WaterSim {
         boolean[] spill = new boolean[4];
         float total = 0;
         var streams = SeasonState.get(level.getServer()).streams;
-        int start = level.random.nextInt(4);
+        int start = level.getRandom().nextInt(4);
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int i = 0; i < 4; i++) {
             int d = (start + i) & 3;
@@ -572,7 +572,7 @@ public final class WaterSim {
                 want = i; // something in the way: the rest stays as pressure and flows sideways
                 break;
             }
-            if (s.is(ModBlocks.LEAF_PILE)) Runoff.washLeaves(level, m.immutable(), level.random);
+            if (s.is(ModBlocks.LEAF_PILE)) Runoff.washLeaves(level, m.immutable(), level.getRandom());
             else if (!s.isAir() && !s.is(Blocks.WATER) && !s.is(Blocks.SNOW) && !MicroBlocks.is(s)) level.destroyBlock(m, true); // plants wash out (a passing water line just gives way)
             level.setBlock(m, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
         }
@@ -668,7 +668,7 @@ public final class WaterSim {
         long old = TOPS.get(key);
         if (old != NONE && old != pos.asLong()) clearFilm(level, key); // the water rose or fell a block
         java.util.List<MicroPart> parts = corners != null ? slope(corners, pos.getY() * 8f)
-                : layer(Mth.clamp(Math.round((c.v - c.shown * 8f) * 2f), 0, 15));
+                : layer(Math.clamp(Math.round((c.v - c.shown * 8f) * 2f), 0, 15));
         if (parts.isEmpty() || c.shown >= MAX_STACK) {
             clearFilm(level, key);
             return;
@@ -707,7 +707,7 @@ public final class WaterSim {
                 if (i < 4) {
                     float fx = (i + 0.5f) / 4f;
                     float h = Mth.lerp(fz, Mth.lerp(fx, corners[0], corners[1]), Mth.lerp(fx, corners[2], corners[3]));
-                    px = Mth.clamp(Math.round((h - floor) * 2f), 0, 16);
+                    px = Math.clamp(Math.round((h - floor) * 2f), 0, 16);
                 }
                 if (px != runPx) {
                     if (runPx > 0) parts.add(MicroPart.fluid(runStart * 4, 0, j * 4, i * 4, runPx, j * 4 + 4, net.minecraft.world.level.material.Fluids.WATER));

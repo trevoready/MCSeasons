@@ -74,7 +74,7 @@ public final class Icicles {
             root = root.above();
             length++;
         }
-        boolean cold = level.getBiome(tip).value().coldEnoughToSnow(tip);
+        boolean cold = level.getBiome(tip).value().coldEnoughToSnow(tip, level.getSeaLevel());
         boolean torch = Heat.atPoint(level, tip) >= 0.5f; // a fire or torch close by
         if (!cold || torch || !cfg.icicles) {
             boolean sun = SunUtil.isSunlit(level, tip);

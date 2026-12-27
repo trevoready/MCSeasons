@@ -69,7 +69,7 @@ public final class SnowDrift {
         if (removed <= 0) return false;
         level.sendParticles(ModParticles.BLOWING_SNOW, x + 0.5, c.surfaceBlockY() + 0.2, z + 0.5, 4 + removed * 3, 0.5, 0.1, 0.5, 0);
         // The stronger the wind, the more of it is lifted into the air instead of bouncing along.
-        float suspend = push > 0.4f ? Mth.clamp((push - 0.4f) * 2.5f, 0.3f, 0.85f) : 0f;
+        float suspend = push > 0.4f ? Math.clamp((push - 0.4f) * 2.5f, 0.3f, 0.85f) : 0f;
         for (int i = 0; i < removed; i++) {
             if (i > 0 && !WindTransport.budget()) {
                 deposit(level, x, z, r); // out of budget: put it back rather than lose it
@@ -225,7 +225,7 @@ public final class SnowDrift {
         float base = level.getBiome(pos).value().getBaseTemperature();
         float t = base + SeasonClock.temperatureOffset(base)
                 - Math.max(0, pos.getY() - 80) * 0.00125f;
-        float wet = Mth.clamp((t + 0.2f) / 0.35f, 0f, 1f);
+        float wet = Math.clamp((t + 0.2f) / 0.35f, 0f, 1f);
         return 1f + wet * 2f;
     }
 }

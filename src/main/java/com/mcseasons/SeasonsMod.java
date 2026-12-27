@@ -29,13 +29,13 @@ public class SeasonsMod implements ModInitializer {
         com.mcseasons.item.ModItems.init();
         ModParticles.init();
 
-        PayloadTypeRegistry.playS2C().register(SeasonSyncPayload.TYPE, SeasonSyncPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(com.mcseasons.net.TemperaturePayload.TYPE, com.mcseasons.net.TemperaturePayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(com.mcseasons.net.HeatmapPayload.TYPE, com.mcseasons.net.HeatmapPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SeasonSyncPayload.TYPE, SeasonSyncPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(com.mcseasons.net.TemperaturePayload.TYPE, com.mcseasons.net.TemperaturePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(com.mcseasons.net.HeatmapPayload.TYPE, com.mcseasons.net.HeatmapPayload.CODEC);
         // Grazing animals look for shade on hot afternoons (goals aren't saved, so add it on every load).
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity instanceof net.minecraft.world.entity.animal.Cow || entity instanceof net.minecraft.world.entity.animal.Sheep
-                    || entity instanceof net.minecraft.world.entity.animal.Pig || entity instanceof net.minecraft.world.entity.animal.horse.AbstractHorse) {
+            if (entity instanceof net.minecraft.world.entity.animal.cow.Cow || entity instanceof net.minecraft.world.entity.animal.sheep.Sheep
+                    || entity instanceof net.minecraft.world.entity.animal.pig.Pig || entity instanceof net.minecraft.world.entity.animal.equine.AbstractHorse) {
                 net.minecraft.world.entity.PathfinderMob mob = (net.minecraft.world.entity.PathfinderMob) entity;
                 ((com.mcseasons.mixin.MobAccessor) mob).mcseasons$goals().addGoal(4, new com.mcseasons.world.SeekShadeGoal(mob, 1.0));
             }
@@ -51,6 +51,8 @@ public class SeasonsMod implements ModInitializer {
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
                 sender.sendPacket(WeatherController.payload()));
+        ServerLifecycleEvents.SERVER_STARTED.register(server ->
+                com.mcseasons.season.Climate.seaLevel = server.overworld().getSeaLevel());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             AvalancheManager.clear();
             com.mcseasons.world.Runoff.clear();

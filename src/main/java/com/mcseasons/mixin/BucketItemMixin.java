@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(BucketItem.class)
 public abstract class BucketItemMixin {
     @Inject(method = "emptyContents", at = @At("RETURN"))
-    private void mcseasons$poured(Player player, Level level, BlockPos pos, BlockHitResult hit, CallbackInfoReturnable<Boolean> cir) {
+    private void mcseasons$poured(net.minecraft.world.entity.LivingEntity user, Level level, BlockPos pos, BlockHitResult hit, CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValueZ() && level instanceof ServerLevel server && level.dimension() == Level.OVERWORLD) {
             WaterSim.disturb(server, pos);
         }

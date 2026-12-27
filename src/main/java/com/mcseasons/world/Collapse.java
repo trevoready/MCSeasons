@@ -124,7 +124,7 @@ public final class Collapse {
             n++;
         }
         if (n > 0) {
-            level.playSound(null, origin, SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 2f, 0.5f);
+            level.playSound(null, origin, com.mcseasons.ModSounds.WOOD_BREAK, SoundSource.BLOCKS, 2f, 0.5f);
             level.playSound(null, origin, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 0.6f, 1.6f);
         }
         return n;

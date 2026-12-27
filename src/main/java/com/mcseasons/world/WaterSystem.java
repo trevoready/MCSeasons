@@ -17,7 +17,7 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -42,7 +42,7 @@ public final class WaterSystem {
         BlockPos pos = new BlockPos(x, topY, z);
         BlockState s = level.getBlockState(pos);
         Holder<Biome> biome = level.getBiome(pos.above());
-        boolean cold = biome.value().coldEnoughToSnow(pos.above());
+        boolean cold = biome.value().coldEnoughToSnow(pos.above(), level.getSeaLevel());
 
         if (s.is(Blocks.ICE) || s.is(ModBlocks.THIN_ICE)) {
             if (SeasonsConfig.get().temperature && magmaVent(level, pos)) {
@@ -84,9 +84,9 @@ public final class WaterSystem {
             for (int dy = 0; dy <= 1; dy++) {
                 BlockPos p = pos.below(dy);
                 BlockState fs = level.getBlockState(p);
-                if (fs.getBlock() instanceof FarmBlock && fs.getValue(FarmBlock.MOISTURE) > 0 && r.nextFloat() < 0.3f
+                if (fs.getBlock() instanceof FarmlandBlock && fs.getValue(FarmlandBlock.MOISTURE) > 0 && r.nextFloat() < 0.3f
                         && !nearWater(level, p)) {
-                    level.setBlock(p, fs.setValue(FarmBlock.MOISTURE, 0), Block.UPDATE_CLIENTS);
+                    level.setBlock(p, fs.setValue(FarmlandBlock.MOISTURE, 0), Block.UPDATE_CLIENTS);
                 }
             }
         }

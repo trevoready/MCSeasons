@@ -5,12 +5,12 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** The air temperature where the player stands (C), for the HUD. */
 public record TemperaturePayload(float celsius) implements CustomPacketPayload {
     public static final Type<TemperaturePayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(SeasonsMod.MOD_ID, "temperature"));
+            new Type<>(Identifier.fromNamespaceAndPath(SeasonsMod.MOD_ID, "temperature"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TemperaturePayload> CODEC =
             StreamCodec.composite(ByteBufCodecs.FLOAT, TemperaturePayload::celsius, TemperaturePayload::new);

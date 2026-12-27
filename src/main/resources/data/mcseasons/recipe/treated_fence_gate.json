@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "#": {
-      "item": "minecraft:stick"
-    },
-    "W": {
-      "item": "mcseasons:treated_planks"
-    }
+    "#": "minecraft:stick",
+    "W": "mcseasons:treated_planks"
   },
   "pattern": [
     "#W#",

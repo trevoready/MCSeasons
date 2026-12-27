@@ -100,7 +100,7 @@ public final class StructureLoad {
     }
 
     private static void collapse(ServerLevel level, BlockPos pos, BlockState state, boolean falls) {
-        level.playSound(null, pos, falls ? SoundEvents.WOOD_BREAK : SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 1.5f, 0.6f);
+        level.playSound(null, pos, falls ? com.mcseasons.ModSounds.WOOD_BREAK : com.mcseasons.ModSounds.GLASS_BREAK, SoundSource.BLOCKS, 1.5f, 0.6f);
         if (falls) {
             FallingBlockEntity fb = FallingBlockEntity.fall(level, pos, state);
             fb.setHurtsEntities(2f, 40);

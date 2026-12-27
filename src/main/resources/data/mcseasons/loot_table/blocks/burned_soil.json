@@ -9,11 +9,10 @@
           "name": "mcseasons:burned_soil"
         }
       ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
     }
-  ]
+  ],
+  "random_sequence": "mcseasons:blocks/burned_soil"
 }

@@ -45,7 +45,7 @@ public final class WoodRot {
         SeasonsConfig cfg = SeasonsConfig.get();
         if (!cfg.woodRot || cfg.woodRotRate <= 0) return;
         int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
-        int bottom = Math.max(level.getMinBuildHeight(), top - SCAN_DEPTH);
+        int bottom = Math.max(level.getMinY(), top - SCAN_DEPTH);
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, top, z);
         SeasonState st = null;
         for (int y = top; y >= bottom; y--) {
@@ -88,7 +88,7 @@ public final class WoodRot {
             case SPRING, AUTUMN -> 1f;
             case WINTER -> 0.4f;
         };
-        if (level.getBiome(p).value().coldEnoughToSnow(p)) temp = 0.1f; // frozen: next to nothing
+        if (level.getBiome(p).value().coldEnoughToSnow(p, level.getSeaLevel())) temp = 0.1f; // frozen: next to nothing
         // A column is visited every 256 / columnsPerChunkPerTick ticks on average: rot per visit is
         // that share of the years it takes. Soaked through (wet 3) is three times a single face.
         float yearTicks = 4f * Math.max(1, cfg.daysPerSeason) * 24000f;
@@ -110,7 +110,7 @@ public final class WoodRot {
         if (!rotten && (s.is(BlockTags.PLANKS) || s.is(BlockTags.LOGS) || s.is(net.minecraft.world.level.block.Blocks.BAMBOO_MOSAIC)
                 || s.is(net.minecraft.world.level.block.Blocks.BAMBOO_BLOCK))) {
             level.setBlock(p, ModBlocks.ROTTEN_WOOD.defaultBlockState(), Block.UPDATE_ALL);
-            level.playSound(null, p, SoundEvents.ROOTED_DIRT_BREAK, SoundSource.BLOCKS, 0.8f, 0.6f);
+            level.playSound(null, p, com.mcseasons.ModSounds.ROOTED_DIRT_BREAK, SoundSource.BLOCKS, 0.8f, 0.6f);
             return;
         }
         crumble(level, p, s);
@@ -119,7 +119,7 @@ public final class WoodRot {
     /** Rotted through: it falls apart, and anything it held up is checked. */
     public static void crumble(ServerLevel level, BlockPos p, BlockState s) {
         level.levelEvent(2001, p, Block.getId(s));
-        level.playSound(null, p, SoundEvents.ROOTED_DIRT_BREAK, SoundSource.BLOCKS, 1f, 0.5f);
+        level.playSound(null, p, com.mcseasons.ModSounds.ROOTED_DIRT_BREAK, SoundSource.BLOCKS, 1f, 0.5f);
         level.setBlock(p, s.getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
         SeasonState.get(level.getServer()).rot.remove(p.asLong());
         Collapse.queue(p);

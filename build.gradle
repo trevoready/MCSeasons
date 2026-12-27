@@ -1,5 +1,5 @@
 plugins {
-	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 	id 'maven-publish'
 }
 
@@ -29,19 +29,18 @@ loom {
 dependencies {
 	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
 	// Fabric API. This is technically optional, but you probably want it anyway.
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
 	// Microparts: blocks made of parts smaller than a block. Bundled inside our jar.
-	modImplementation "com.microparts:microparts:${project.microparts_version}"
+	implementation "com.microparts:microparts:${project.microparts_version}"
 	include "com.microparts:microparts:${project.microparts_version}"
 
 	// Optional: settings screen. Both are on the dev classpath; players install them separately.
-	modImplementation "com.terraformersmc:modmenu:${project.modmenu_version}"
-	modImplementation("me.shedaniel.cloth:cloth-config-fabric:${project.cloth_config_version}") {
+	implementation "com.terraformersmc:modmenu:${project.modmenu_version}"
+	implementation("me.shedaniel.cloth:cloth-config-fabric:${project.cloth_config_version}") {
 		exclude(group: "net.fabricmc.fabric-api")
 	}
 }
@@ -56,7 +55,8 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	it.options.release = 25
+	it.options.compilerArgs += ['-Xmaxerrs', '5000']
 }
 
 java {
@@ -65,8 +65,8 @@ java {
 	// If you remove this line, sources will not be generated.
 	withSourcesJar()
 
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
 }
 
 jar {
@@ -92,5 +92,56 @@ publishing {
 		// Notice: This block does NOT have the same function as the block in the top level.
 		// The repositories here will be used for publishing your artifact, not for
 		// retrieving dependencies.
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// ./gradlew buildAll: builds MC Seasons for every supported Minecraft version and puts the jars
+// in release/. Older versions live on git branches checked out as worktrees beside this folder
+// (../MCSeasons-<mc>, ../Microparts-<mc>); Microparts is published to mavenLocal first so each
+// build bundles the matching version. Nothing is uploaded anywhere.
+// ---------------------------------------------------------------------------------------------
+def gradlew = System.getProperty('os.name').toLowerCase().contains('windows') ? 'gradlew.bat' : './gradlew'
+def otherVersions = ['1.21.1']
+
+tasks.register('publishMicroparts', Exec) {
+	group = 'release'
+	description = 'Publishes ../Microparts (this Minecraft version) to mavenLocal.'
+	workingDir = file('../Microparts')
+	commandLine = [file('../Microparts/' + gradlew).absolutePath, 'publishToMavenLocal', '--no-configuration-cache']
+}
+
+otherVersions.each { mc ->
+	def micro = file("../Microparts-${mc}")
+	def seasons = file("../MCSeasons-${mc}")
+	tasks.register("publishMicroparts_${mc}", Exec) {
+		group = 'release'
+		workingDir = micro
+		commandLine = [new File(micro, gradlew).absolutePath, 'publishToMavenLocal', '--no-configuration-cache']
+	}
+	tasks.register("build_${mc}", Exec) {
+		group = 'release'
+		description = "Builds MC Seasons for Minecraft ${mc} from ../MCSeasons-${mc}."
+		dependsOn "publishMicroparts_${mc}"
+		workingDir = seasons
+		commandLine = [new File(seasons, gradlew).absolutePath, 'build', '--no-configuration-cache']
+	}
+}
+
+tasks.named('compileJava') { mustRunAfter 'publishMicroparts' }
+
+tasks.register('buildAll', Copy) {
+	group = 'release'
+	description = 'Builds jars for every supported Minecraft version into release/.'
+	dependsOn 'publishMicroparts', 'build'
+	otherVersions.each { dependsOn "build_${it}" }
+
+	def ver = project.version
+	def base = project.archives_base_name
+	def mc = project.minecraft_version
+	into layout.projectDirectory.dir('release')
+	from(tasks.named('jar')) { rename { "${base}-${ver}+mc${mc}.jar" } }
+	otherVersions.each { other ->
+		from(file("../MCSeasons-${other}/build/libs/${base}-${ver}.jar")) { rename { "${base}-${ver}+mc${other}.jar" } }
 	}
 }

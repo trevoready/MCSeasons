@@ -8,14 +8,17 @@ import com.mcseasons.world.LeafSpecies;
 import com.mcseasons.net.SeasonSyncPayload;
 import com.mcseasons.season.SeasonClock;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
+import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.BlockColorRegistry;
+import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BiomeColors;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.level.FoliageColor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -26,17 +29,12 @@ public class SeasonsClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.LEAF_PILE, RenderType.cutoutMipped());
-        BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.THIN_ICE, RenderType.translucent());
-        BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.ICICLE, RenderType.translucent());
-        BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.cutout(), ModBlocks.TREATED_DOOR, ModBlocks.TREATED_TRAPDOOR);
-
-        ColorProviderRegistry.BLOCK.register((state, level, pos, tint) ->
-                ClientColors.pileColor(state.getValue(LeafPileBlock.COLOR), pos), ModBlocks.LEAF_PILE);
+        // Render layers come from the textures now (translucent pixels make a translucent layer).
+        // Item tints are in assets/mcseasons/items/*.json.
+        tint(state -> ClientColors.pileColor(state.getValue(LeafPileBlock.COLOR), BlockPos.ZERO),
+                (state, level, pos) -> ClientColors.pileColor(state.getValue(LeafPileBlock.COLOR), pos), ModBlocks.LEAF_PILE);
         registerFoliage();
-        ColorProviderRegistry.BLOCK.register((state, level, pos, tint) -> 0x5A4E48, ModBlocks.BURNED_SOIL);
-        ColorProviderRegistry.ITEM.register((stack, tint) -> LeafColor.ORANGE.rgb, ModBlocks.LEAF_PILE_ITEM);
-        ColorProviderRegistry.ITEM.register((stack, tint) -> 0x5A4E48, ModBlocks.BURNED_SOIL_ITEM);
+        tint(state -> 0x5A4E48, (state, level, pos) -> 0x5A4E48, ModBlocks.BURNED_SOIL);
 
         ClientPlayNetworking.registerGlobalReceiver(SeasonSyncPayload.TYPE, (payload, context) -> {
             SeasonClock.dayOffset = payload.dayOffset();
@@ -55,15 +53,16 @@ public class SeasonsClient implements ClientModInitializer {
             ClientTemperature.reset();
             HeatmapRenderer.reset();
         });
-        net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register(ClientTemperature::render);
-        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(HeatmapRenderer::render);
+        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("mcseasons", "temperature"), ClientTemperature::render);
+        net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(HeatmapRenderer::render);
         // Stone beside lava glows a little red (these models are tintable, see assets/minecraft/models/block).
-        ColorProviderRegistry.BLOCK.register((state, level, pos, tint) -> ClientHeatTint.stone(level, pos),
+        tint(state -> -1, (state, level, pos) -> ClientHeatTint.stone(level, pos),
                 Blocks.STONE, Blocks.COBBLESTONE, Blocks.DEEPSLATE, Blocks.COBBLED_DEEPSLATE,
                 Blocks.ANDESITE, Blocks.DIORITE, Blocks.GRANITE, Blocks.TUFF);
 
-        ParticleFactoryRegistry.getInstance().register(ModParticles.FALLING_LEAF, FallingLeafParticle.Provider::new);
-        ParticleFactoryRegistry.getInstance().register(ModParticles.BLOWING_SNOW, BlowingSnowParticle.Provider::new);
+        ParticleProviderRegistry.getInstance().register(ModParticles.FALLING_LEAF, FallingLeafParticle.Provider::new);
+        ParticleProviderRegistry.getInstance().register(ModParticles.BLOWING_SNOW, BlowingSnowParticle.Provider::new);
 
         ClientTickEvents.END_CLIENT_TICK.register(SeasonsClient::tick);
     }
@@ -72,15 +71,35 @@ public class SeasonsClient implements ClientModInitializer {
     private static void registerFoliage() {
         for (Block b : new Block[]{Blocks.OAK_LEAVES, Blocks.JUNGLE_LEAVES, Blocks.MANGROVE_LEAVES, Blocks.ACACIA_LEAVES, Blocks.DARK_OAK_LEAVES, Blocks.VINE}) {
             LeafSpecies species = LeafSpecies.of(b.defaultBlockState());
-            ColorProviderRegistry.BLOCK.register((state, level, pos, tint) -> {
-                if (level == null || pos == null) return FoliageColor.getDefaultColor();
-                return ClientColors.foliage(level.getBlockTint(pos, BiomeColors.FOLIAGE_COLOR_RESOLVER), pos, species);
-            }, b);
+            int fallback = b == Blocks.MANGROVE_LEAVES ? FoliageColor.FOLIAGE_MANGROVE : FoliageColor.FOLIAGE_DEFAULT;
+            tint(state -> fallback, (state, level, pos) ->
+                    ClientColors.foliage(level.getBlockTint(pos, BiomeColors.FOLIAGE_COLOR_RESOLVER), pos, species), b);
         }
-        ColorProviderRegistry.BLOCK.register((state, level, pos, tint) ->
-                ClientColors.foliage(FoliageColor.getBirchColor(), pos, LeafSpecies.BIRCH), Blocks.BIRCH_LEAVES);
-        ColorProviderRegistry.BLOCK.register((state, level, pos, tint) ->
-                ClientColors.foliage(FoliageColor.getEvergreenColor(), pos, LeafSpecies.EVERGREEN), Blocks.SPRUCE_LEAVES);
+        tint(state -> FoliageColor.FOLIAGE_BIRCH, (state, level, pos) ->
+                ClientColors.foliage(FoliageColor.FOLIAGE_BIRCH, pos, LeafSpecies.BIRCH), Blocks.BIRCH_LEAVES);
+        tint(state -> FoliageColor.FOLIAGE_EVERGREEN, (state, level, pos) ->
+                ClientColors.foliage(FoliageColor.FOLIAGE_EVERGREEN, pos, LeafSpecies.EVERGREEN), Blocks.SPRUCE_LEAVES);
+    }
+
+    private interface WorldTint {
+        int at(BlockState state, BlockAndTintGetter level, BlockPos pos);
+    }
+
+    /** One tint layer (index 0): {@code inHand} without a world, {@code inWorld} placed. Colours are made opaque. */
+    private static void tint(java.util.function.ToIntFunction<BlockState> inHand, WorldTint inWorld, Block... blocks) {
+        BlockColorRegistry.register(List.of(new BlockTintSource() {
+            @Override
+            public int color(BlockState state) {
+                int c = inHand.applyAsInt(state);
+                return c == -1 ? -1 : 0xFF000000 | c;
+            }
+
+            @Override
+            public int colorInWorld(BlockState state, BlockAndTintGetter level, BlockPos pos) {
+                int c = inWorld.at(state, level, pos);
+                return c == -1 ? -1 : 0xFF000000 | c;
+            }
+        }), blocks);
     }
 
     private static void tick(Minecraft mc) {
@@ -89,7 +108,7 @@ public class SeasonsClient implements ClientModInitializer {
             return;
         }
         // In multiplayer the client is the only writer; in singleplayer it matches the server anyway.
-        if (mc.getSingleplayerServer() == null) SeasonClock.dayTime = mc.level.getDayTime();
+        if (mc.getSingleplayerServer() == null) SeasonClock.dayTime = mc.level.getOverworldClockTime();
         ClientWind.tick();
         WindParticles.tick(mc);
         BlizzardParticles.tick(mc);

@@ -30,7 +30,7 @@ public final class SnowSystem {
         SnowColumn c = SnowColumn.of(level, x, z);
         BlockPos at = new BlockPos(x, c.surfaceBlockY() + (c.depth() > 0 ? 1 : 0), z);
         Biome biome = level.getBiome(at).value();
-        boolean cold = biome.coldEnoughToSnow(at);
+        boolean cold = biome.coldEnoughToSnow(at, level.getSeaLevel());
         // In spring the thaw climbs the mountain: above the snowline it's still winter.
         float altitudeMelt = SeasonClock.meltFactor(at.getY());
         boolean frozen = cold || altitudeMelt <= 0;
@@ -231,7 +231,7 @@ public final class SnowSystem {
             // Falling off a ledge: the snow runs down the pile below instead of stacking on one column.
             int landed = spill(level, bestN.x(), bestN.z(), removed, best, r);
             if (landed < removed) SnowColumn.addLayers(level, c.x(), c.z(), removed - landed);
-            if (landed > 0 && steep) level.playSound(null, bestN.support(), SoundEvents.SNOW_BREAK, SoundSource.BLOCKS, 1.2f, 0.7f);
+            if (landed > 0 && steep) level.playSound(null, bestN.support(), com.mcseasons.ModSounds.SNOW_BREAK, SoundSource.BLOCKS, 1.2f, 0.7f);
             return landed;
         }
         int landed = SnowColumn.addLayers(level, bestN.x(), bestN.z(), removed);
@@ -240,7 +240,7 @@ public final class SnowSystem {
             SnowColumn.addLayers(level, c.x(), c.z(), removed - landed);
         }
         if (drop > 0 && landed > 0 && steep) {
-            level.playSound(null, bestN.support(), SoundEvents.SNOW_BREAK, SoundSource.BLOCKS, 1.2f, 0.7f);
+            level.playSound(null, bestN.support(), com.mcseasons.ModSounds.SNOW_BREAK, SoundSource.BLOCKS, 1.2f, 0.7f);
         }
         // Small cascades: the pile we landed on may now be too tall as well.
         SnowColumn after = SnowColumn.of(level, bestN.x(), bestN.z());
