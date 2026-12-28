@@ -1,6 +1,5 @@
 package com.mcseasons.world;
 
-import com.mcseasons.ModSounds;
 import com.mcseasons.SeasonTags;
 import com.mcseasons.config.SeasonsConfig;
 import com.mcseasons.season.SeasonState;
@@ -12,7 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -405,7 +404,7 @@ public final class StructuralStress {
             SoundEvent crack = switch (m) {
                 case WOOD -> WOOD_CRACK;
                 case STONE -> STONE_CRACK;
-                case GLASS -> ModSounds.GLASS_BREAK;
+                case GLASS -> net.minecraft.sounds.SoundEvents.GLASS_BREAK;
             };
             float vol = m == Material.GLASS ? 0.15f + 0.3f * t : 0.3f + 0.7f * t;
             level.playSound(null, p, crack, SoundSource.BLOCKS, vol, 0.5f + r.nextFloat() * 0.2f);
@@ -442,7 +441,7 @@ public final class StructuralStress {
             n++;
         }
         if (n > 0) {
-            level.playSound(null, loudest, wood ? ModSounds.WOOD_BREAK : STONE_CRACK, SoundSource.BLOCKS, 2f, 0.5f);
+            level.playSound(null, loudest, wood ? net.minecraft.sounds.SoundEvents.WOOD_BREAK : STONE_CRACK, SoundSource.BLOCKS, 2f, 0.5f);
             level.playSound(null, loudest, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 0.5f, 1.6f);
         }
     }
@@ -454,6 +453,6 @@ public final class StructuralStress {
     }
 
     private static SoundEvent vanilla(String id) {
-        return SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace(id));
+        return SoundEvent.createVariableRangeEvent(ResourceLocation.withDefaultNamespace(id));
     }
 }
