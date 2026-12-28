@@ -77,7 +77,7 @@ public final class Thermal {
 
     private static final Source LAVA = new Source(300f, 20f, 800f);
     private static final Source FIRE = new Source(150f, 5f, 400f);
-    private static final Source CAMPFIRE = new Source(150f, 5f, 400f);
+    private static final Source CAMPFIRE = new Source(150f, 5f, 600f);
     private static final Source MAGMA = new Source(100f, 2f, 150f);
     private static final Source FURNACE = new Source(60f, 2f, 300f);
     private static final Source LANTERN = new Source(20f, 1f, 20f);
@@ -178,6 +178,64 @@ public final class Thermal {
         return pos.getY() >= level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ());
     }
 
+    /** How far up from a room's air a chimney flue is looked for. */
+    private static final int FLUE_SEARCH = 16;
+
+    /** Widest chimney (blocks across) that still counts as a flue rather than an open sky. */
+    private static final int FLUE_WIDTH = 2;
+
+    /**
+     * Air walled in all round within a small enough space: the inside of a flue (up to 2x2),
+     * or a hole that size through a roof.
+     */
+    static boolean flue(Level level, BlockPos pos) {
+        int max = FLUE_WIDTH * FLUE_WIDTH;
+        long[] found = new long[max];
+        int count = 0, head = 0;
+        found[count++] = pos.asLong();
+        int minX = pos.getX(), maxX = minX, minZ = pos.getZ(), maxZ = minZ;
+        BlockPos.MutableBlockPos c = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
+        while (head < count) {
+            c.set(found[head++]);
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                n.setWithOffset(c, d);
+                long nk = n.asLong();
+                boolean seen = false;
+                for (int i = 0; i < count; i++) if (found[i] == nk) { seen = true; break; }
+                if (seen) continue;
+                if (!level.hasChunk(n.getX() >> 4, n.getZ() >> 4)) return false;
+                if (!passable(level, n, level.getBlockState(n))) continue;
+                if (count == max) return false; // too much open air at this height
+                minX = Math.min(minX, n.getX()); maxX = Math.max(maxX, n.getX());
+                minZ = Math.min(minZ, n.getZ()); maxZ = Math.max(maxZ, n.getZ());
+                if (maxX - minX >= FLUE_WIDTH || maxZ - minZ >= FLUE_WIDTH) return false;
+                found[count++] = nk;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Open to the sky only through a chimney or a hole in the roof: the air under it is still
+     * the room's (only the flue itself is the way out). Expects air that {@link #outdoor} is.
+     */
+    static boolean underFlue(Level level, BlockPos pos) {
+        if (flue(level, pos)) return false;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos().set(pos);
+        for (int i = 0; i < FLUE_SEARCH; i++) {
+            m.move(Direction.UP);
+            if (!passable(level, m, level.getBlockState(m))) return false;
+            if (flue(level, m)) return true;
+        }
+        return false;
+    }
+
+    /** Air that can be part of a room: under a roof, or under a chimney through one. */
+    static boolean sheltered(Level level, BlockPos pos) {
+        return !outdoor(level, pos) || underFlue(level, pos);
+    }
+
     static float fieldAt(long key) {
         return FIELD.get(key);
     }
@@ -187,10 +245,13 @@ public final class Thermal {
     /** How much warmer than the outdoor air a spot is (C): a hot block, a room's air, or conducted heat. */
     public static float excess(ServerLevel level, BlockPos pos) {
         if (!enabled(level)) return 0f;
-        Source src = source(level.getBlockState(pos));
+        BlockState s = level.getBlockState(pos);
+        Source src = source(s);
         if (src != null) return src.pin();
         ThermalRoom room = ROOM_OF.get(pos.asLong());
         if (room != null) return room.air(pos.getY()) + nearSources(level, pos);
+        // Air that isn't a room (outdoors, a cave, a dugout open to the sky) still feels a fire beside it.
+        if (passable(level, pos, s)) return FIELD.get(pos.asLong()) + nearSources(level, pos);
         return FIELD.get(pos.asLong());
     }
 
@@ -198,11 +259,11 @@ public final class Thermal {
     private static float nearSources(ServerLevel level, BlockPos pos) {
         float out = 0f;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        for (int dx = -2; dx <= 2; dx++) for (int dy = -2; dy <= 2; dy++) for (int dz = -2; dz <= 2; dz++) {
-            Source s = source(level.getBlockState(m.set(pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz)));
-            if (s == null) continue;
+        for (int dx = -3; dx <= 3; dx++) for (int dy = -3; dy <= 3; dy++) for (int dz = -3; dz <= 3; dz++) {
             float d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (d < 3f) out += s.pin() * 0.2f * (1f - d / 3f);
+            if (d >= 4f) continue;
+            Source s = source(level.getBlockState(m.set(pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz)));
+            if (s != null) out += s.pin() * 0.2f * (1f - d / 4f);
         }
         return out;
     }
@@ -212,11 +273,43 @@ public final class Thermal {
      * the roof or ground (a warm room below, a copper path, lava nearby); 0 if none.
      */
     public static float warmthBelow(ServerLevel level, SnowColumn c, BlockPos air) {
-        if (FIELD.isEmpty() || !enabled(level)) return 0f;
+        if (!enabled(level) || (FIELD.isEmpty() && ROOMS.isEmpty())) return 0f;
         float ex = FIELD.get(c.support().asLong());
         if (c.depth() > 0) ex = Math.max(ex, FIELD.get(BlockPos.asLong(c.x(), c.support().getY() + 1, c.z())));
+        ex = Math.max(ex, roofOverRoom(level, c));
         if (ex <= LEAVE) return 0f;
         return Math.max(0f, Temperature.ambient(level, air) + ex);
+    }
+
+    /** How many solid blocks a roof can be for the room under it to be felt on top. */
+    private static final int ROOF_DEPTH = 4;
+
+    /**
+     * Excess (C) at the top of a roof right over a heated room: the room's ceiling air, less what
+     * the roof drops on the way through. Snow lying on the roof is a blanket, so the more of it
+     * there is, the closer the roof's top gets to the room's warmth, until the bottom of the
+     * snow is over freezing and melts. 0 if there's no heated room under this column.
+     */
+    private static float roofOverRoom(ServerLevel level, SnowColumn c) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos().set(c.support());
+        float rRoof = 0f;
+        for (int i = 0; i < ROOF_DEPTH; i++) {
+            BlockState s = level.getBlockState(m);
+            if (passable(level, m, s)) {
+                ThermalRoom room = ROOM_OF.get(m.asLong());
+                if (room == null || i == 0) return 0f;
+                float ceiling = room.air(m.getY());
+                if (ceiling <= 0f) return 0f;
+                rRoof += 1f / H_IN;
+                // Outward: through the snow (eight layers to a block) and its surface film.
+                float rOut = c.depth() > 0 ? (c.depth() / 8f) / 0.2f + 1f / H_OUT : 1f / H_OUT;
+                return ceiling * rOut / (rRoof + rOut);
+            }
+            if (source(s) != null) return 0f;
+            rRoof += 1f / conductivity(s);
+            m.move(Direction.DOWN);
+        }
+        return 0f;
     }
 
     /** Is there campfire smoke at this spot? */
@@ -233,7 +326,7 @@ public final class Thermal {
                     room.cells.size(), room.power, room.mean, room.layer(pos.getY()),
                     room.campfires > 0 ? String.format(java.util.Locale.ROOT, ", smoke %.0f of %d", room.smoke, room.smokeOrder.length) : "");
         }
-        return outdoor(level, pos) ? "Outdoors" : "Indoors, unheated";
+        return !sheltered(level, pos) ? "Outdoors" : "Indoors, unheated";
     }
 
     public static String stats() {
@@ -264,12 +357,12 @@ public final class Thermal {
             if (!level.hasChunk(n.getX() >> 4, n.getZ() >> 4)) continue;
             BlockState s = level.getBlockState(n);
             if (passable(level, n, s)) {
-                if (!outdoor(level, n)) requestRoom(n.asLong());
+                if (sheltered(level, n)) requestRoom(n.asLong());
             } else if (source(s) == null) {
                 enqueue(n.asLong());
             }
         }
-        if (passable(level, pos, level.getBlockState(pos)) && !outdoor(level, pos)) requestRoom(pos.asLong()); // a torch in a room
+        if (passable(level, pos, level.getBlockState(pos)) && sheltered(level, pos)) requestRoom(pos.asLong()); // a torch in a room
     }
 
     private static void update(ServerLevel level, long key, int cap) {
@@ -457,7 +550,7 @@ public final class Thermal {
         for (Direction d : DIRS) enqueue(n.setWithOffset(pos, d).asLong());
         if (is != null) seedSource(level, pos);
         // Something opened or closed: the air beside it may be a different room now.
-        if (passable(level, pos, now) && !outdoor(level, pos)) {
+        if (passable(level, pos, now) && sheltered(level, pos)) {
             NOT_ROOM.remove(key);
             if (here == null && (is != null || was != null)) requestRoom(key);
         }
