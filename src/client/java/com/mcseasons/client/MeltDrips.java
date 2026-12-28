@@ -42,8 +42,7 @@ public final class MeltDrips {
             if (sup.isAir() || !sup.getFluidState().isEmpty()) continue;
             BlockPos snow = support.above();
 
-            boolean thaw = !level.getBiome(snow).value().coldEnoughToSnow(snow)
-                    && com.mcseasons.season.SeasonClock.meltFactor(snow.getY()) > 0; // below the spring snowline
+            boolean thaw = !level.getBiome(snow).value().coldEnoughToSnow(snow); // above freezing: it drips, at any height
             if (thaw) {
                 if (r.nextFloat() > 0.6f) continue;
             } else if (r.nextFloat() < 0.3f && Heat.atPoint(level, support.below()) >= 0.15f) {

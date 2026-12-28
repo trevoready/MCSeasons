@@ -33,7 +33,7 @@ public final class SnowSystem {
         boolean cold = biome.coldEnoughToSnow(at);
         // In spring the thaw climbs the mountain: above the snowline it's still winter.
         float altitudeMelt = SeasonClock.meltFactor(at.getY());
-        boolean frozen = cold || altitudeMelt <= 0;
+        boolean frozen = cold;
         float heat = Heat.at(level, c);
         // Heat coming up through the roof or the ground: a warm room below, a copper path, lava.
         float warmBelow = Thermal.warmthBelow(level, c, at);
@@ -68,9 +68,13 @@ public final class SnowSystem {
             // enough to soften snow on a bright day just below freezing; rain on snow speeds it up.
             float excess = com.mcseasons.season.Climate.now(biome, at) - com.mcseasons.season.Climate.FREEZE;
             boolean sun = excess > -0.08f && SunUtil.isSunlit(level, at);
-            float energy = Math.max(0f, excess) / 0.3f * (level.isRaining() ? 1.5f : 1f) + (sun ? 0.8f : 0f);
-            if (energy > 0f && altitudeMelt > 0f) {
-                float chance = Math.min(0.95f, 0.25f * energy * altitudeMelt); // slower just under the snowline
+            // Above freezing it melts at any height: the air is what decides, and it is already
+            // colder up a mountain, so the peaks keep their snow longer on their own. The spring
+            // snowline only holds back melting by sunshine alone in below-freezing air.
+            float warm = Math.max(0f, excess) / 0.3f * (level.isRaining() ? 1.5f : 1f);
+            float energy = warm + (sun ? 0.8f * (excess > 0f ? 1f : altitudeMelt) : 0f);
+            if (energy > 0f) {
+                float chance = Math.min(0.95f, 0.25f * energy);
                 if (r.nextFloat() < chance) melt(level, c, chance > 0.6f && r.nextInt(2) == 0 ? 2 : 1, r);
                 if (excess > 0f) return;
             }
