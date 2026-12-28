@@ -91,7 +91,7 @@ final class ThermalRoom {
         BlockPos sp = BlockPos.of(seed);
         if (!level.hasChunk(sp.getX() >> 4, sp.getZ() >> 4)) return null;
         BlockState seedState = level.getBlockState(sp);
-        if (!Thermal.passable(level, sp, seedState) || Thermal.outdoor(level, sp)) return null;
+        if (!Thermal.passable(level, sp, seedState) || !Thermal.sheltered(level, sp)) return null;
 
         LongOpenHashSet cells = new LongOpenHashSet();
         LongOpenHashSet sources = new LongOpenHashSet();
@@ -127,7 +127,7 @@ final class ThermalRoom {
                 if (cells.contains(nk)) continue;
                 BlockState ns = level.getBlockState(n);
                 if (Thermal.passable(level, n, ns)) {
-                    if (Thermal.outdoor(level, n)) {
+                    if (Thermal.outdoor(level, n) && !Thermal.underFlue(level, n)) {
                         faceY.add(c.getY());
                         faceG.add(Thermal.U_OPEN);
                         faceWall.add(Thermal.NONE);
