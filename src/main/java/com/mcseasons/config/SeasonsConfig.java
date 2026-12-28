@@ -153,6 +153,24 @@ public class SeasonsConfig {
     /** Parts of a structure that lose their support (rot, avalanches) fall. With FULL_COLLAPSE, overlong spans fail too. */
     public boolean structuralCollapse = true;
 
+    // --- Building ---
+    /**
+     * Overhangs and spans past what their material carries creak, shed dust and crack when a player
+     * builds or removes a support; if not propped up in time, the whole overhang falls.
+     */
+    public boolean buildingStress = true;
+    /** Building stress also applies to players in Creative (for testing builds). */
+    public boolean buildingStressInCreative = false;
+    /** Seconds an overhang one block past its limit holds; two blocks past holds half as long, and so on (at least 3 s). */
+    public float stressGraceSeconds = 15f;
+    /** Blocks of horizontal span from the nearest support: planks and other light blocks. */
+    public int spanWood = 6;
+    public int spanLogs = 8;
+    /** Stone, brick, deepslate, iron: anything with blast resistance 6 or more. */
+    public int spanStone = 12;
+    /** Glass and placed leaves. */
+    public int spanFragile = 3;
+
     // --- Survival ---
     public float blizzardHungerMultiplier = 2.0f;
     /** Block light that lets crops keep growing in winter (greenhouses). */
@@ -287,6 +305,11 @@ public class SeasonsConfig {
             java.util.Map.entry("waterCellsPerTick", new double[]{0, 100_000}),
             java.util.Map.entry("maxWaterCells", new double[]{0, 2_000_000}),
             java.util.Map.entry("woodRotRate", new double[]{0, 1000}),
+            java.util.Map.entry("stressGraceSeconds", new double[]{3, 600}),
+            java.util.Map.entry("spanWood", new double[]{1, 64}),
+            java.util.Map.entry("spanLogs", new double[]{1, 64}),
+            java.util.Map.entry("spanStone", new double[]{1, 64}),
+            java.util.Map.entry("spanFragile", new double[]{1, 64}),
             java.util.Map.entry("greenhouseLight", new double[]{0, 15}),
             java.util.Map.entry("heatCellsPerTick", new double[]{0, 100_000}),
             java.util.Map.entry("maxHeatCells", new double[]{0, 1_000_000}),

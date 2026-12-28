@@ -54,6 +54,17 @@ public class SeasonState extends SavedData {
     public void markPlacedWood(net.minecraft.core.BlockPos p) {
         if (placedWood.size() < MAX_PLACED_WOOD && placedWood.add(p.asLong())) setDirty();
     }
+    /** Stone, dirt and other terrain blocks players placed: building material, not ground, for building stress. */
+    public final LongOpenHashSet placedTerrain = new LongOpenHashSet();
+    private static final int MAX_PLACED_TERRAIN = 250_000;
+
+    public void markPlacedTerrain(net.minecraft.core.BlockPos p) {
+        if (placedTerrain.size() < MAX_PLACED_TERRAIN && placedTerrain.add(p.asLong())) setDirty();
+    }
+
+    public void unmarkPlacedTerrain(net.minecraft.core.BlockPos p) {
+        if (placedTerrain.remove(p.asLong())) setDirty();
+    }
     /**
      * Water held in snow that has packed down, per column (x, 0, z), in layers of fresh snow:
      * settling squeezes the air out, not the water, so it melts out with the pack.
@@ -100,6 +111,7 @@ public class SeasonState extends SavedData {
         tag.putLongArray("rotPos", rk);
         tag.putLongArray("treated", treated.toLongArray());
         tag.putLongArray("placedWood", placedWood.toLongArray());
+        tag.putLongArray("placedTerrain", placedTerrain.toLongArray());
         tag.putIntArray("rotVal", rv);
         long[] pk = new long[packed.size()];
         int[] pv = new int[packed.size()];
@@ -160,6 +172,7 @@ public class SeasonState extends SavedData {
         for (int i = 0; i < Math.min(rk.length, rv.length); i++) s.rot.put(rk[i], Float.intBitsToFloat(rv[i]));
         for (long l : tag.getLongArray("treated").orElse(new long[0])) s.treated.add(l);
         for (long l : tag.getLongArray("placedWood").orElse(new long[0])) s.placedWood.add(l);
+        for (long l : tag.getLongArray("placedTerrain").orElse(new long[0])) s.placedTerrain.add(l);
         long[] pk = tag.getLongArray("packedPos").orElse(new long[0]);
         int[] pv = tag.getIntArray("packedVal").orElse(new int[0]);
         for (int i = 0; i < Math.min(pk.length, pv.length); i++) s.packed.put(pk[i], Float.intBitsToFloat(pv[i]));

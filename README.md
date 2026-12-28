@@ -57,7 +57,7 @@ and temperature: rooms that hold heat, roofs that melt from below, and heat that
 - **Icicles** grow under snowy ledges and eaves when meltwater drips off the edge and refreezes: low winter sun on the snow, or a lit (heated) building, while the air is below freezing. They form only on outside edges, never on ceilings, grow up to `icicleMaxLength` blocks and use up snow from the ledge as they grow. In a thaw, or near torches, they drip away, and big ones can snap off. Breaking the ledge, shooting an icicle or brushing past it knocks it down; falling icicles hurt whatever is below and shatter on landing.
 
 **Spring**
-- **The thaw climbs the mountains.** Snow melts in the valleys first. A spring snowline rises from the valley floors to the high peaks by three quarters of the way through spring. Above it, snow and lake ice stay frozen and icicles keep growing; just below it, melting is slow.
+- **The thaw climbs the mountains.** Snow melts in the valleys first, because the air gets colder with height. Anywhere above freezing, snow and lake ice melt at any altitude, and the meltwater runs down the mountain. A spring snowline rises from the valley floors to the high peaks by three quarters of the way through spring; above it, a sunny day alone (with the air still below freezing) doesn't soften the snow.
 - Trees leaf out the same way: valleys go green first and the green climbs to the treeline over the first 60% of spring.
 - **Melt follows the temperature.** The further above freezing it is, the faster snow melts; afternoons are a few degrees warmer than the hours before dawn, so a spring thaw runs by day and stops at night. Rain on snow speeds the melt up.
 - Snow in direct sunlight melts much faster, and bright sun softens it even a little below freezing. The game casts a ray toward the sun, so snow in shade lasts much longer.
@@ -84,8 +84,15 @@ and temperature: rooms that hold heat, roofs that melt from below, and heat that
     4. Or use the preservative on wood that's already built: one bottle soaks up to 24 connected wooden blocks of any kind (planks, logs, stairs, fences, doors), which then never rot. It stops rot that has started, but rotten wood can't be saved.
 - **Structures need support.** When rot or an avalanche knocks something out, the building around it is checked. Every built block needs a load path to the ground: straight up a wall or pillar is free, but each block of horizontal span costs one. Anything left without a path falls as falling blocks and lands as a pile of wreckage. Chests spill their contents; doors and beds break.
   - Every mode except `OFF`: only parts with no support at all fall.
-  - With `FULL_COLLAPSE`, spans count too: wood carries 6 blocks from the nearest support, logs 8, stone and brick 12, glass 3, rotten wood 2.
+  - With `FULL_COLLAPSE`, spans count too: wood carries 6 blocks from the nearest support, logs 8, stone and brick 12, glass 3, rotten wood 2 (the span settings below change these).
   - Turn it off with `structuralCollapse`.
+
+**All year: building stress**
+- **Build too far out and it starts to give.** Every time you place or break a solid block, the build around it is checked with the same load paths and spans as above (in every snow mode). An overhang, bridge or roof that goes past what its material carries creaks, sheds dust and visibly cracks, and the cracks grow until it fails.
+- **You have time to save it.** One block past the limit holds for `stressGraceSeconds` (15 s), two blocks past half as long, and so on down to 3 s. The sounds get faster and louder as it gets worse. Prop it up with a pillar or a wall, or take the extra blocks off, and it settles.
+- **If you don't, the whole overhang comes down**, from its last support outward, as falling blocks that hurt anyone underneath. Taking out a pillar or wall starts the same warning, so you can put something else in its place.
+- Hillsides and the world's own trees count as ground, so you can build off a cliff or a tree trunk, and chopping a tree never brings it down. Stone, dirt and other terrain blocks you place are building material: a stone bridge has to obey stone's 12-block span. Only blocks placed after this feature was added are tracked, and only in the Overworld.
+- Creative players are exempt unless `buildingStressInCreative` is on, which is useful for testing a build. Turn the whole thing off with `buildingStress`.
 
 **Summer**
 - In dry spells, natural rivers and lakes drop up to `maxRiverDrop` blocks, a whole layer at a time so the surface stays level. Water players use is left alone: bodies under `smallPondSize` (200) surface blocks, covered water, water edged with built blocks, and water next to farmland never drop. Also in dry spells, farmland away from water dries out, and grass turns yellow.
@@ -169,6 +176,10 @@ Change them in game through **Mod Menu → MC Seasons** (needs [Mod Menu](https:
 | `woodRot` | true | Wood standing in water rots into Rotten Wood and crumbles |
 | `woodRotRate` | 1.0 | Rot speed. At 1, flooded planks rot through in about a day and a half of summer |
 | `structuralCollapse` | true | Parts of a building that lose their support fall (spans also count with `FULL_COLLAPSE`) |
+| `buildingStress` | true | Overhangs past their span creak and crack when you build or remove a support, then fall if not propped up in time |
+| `buildingStressInCreative` | false | Building stress also applies in Creative (for testing builds) |
+| `stressGraceSeconds` | 15 | Time to prop up an overhang one block past its limit; further past is faster, at least 3 s |
+| `spanWood` / `spanLogs` / `spanStone` / `spanFragile` | 6 / 8 / 12 / 3 | Blocks of horizontal span each material carries from its nearest support (planks and light blocks / logs / stone, brick and anything blast-resistant / glass and placed leaves) |
 | `temperature` | true | Rooms hold heat, heat conducts through blocks, heated roofs shed their snow |
 | `temperatureUnit` | `CELSIUS` | Client: `CELSIUS` or `FAHRENHEIT` |
 | `heatCellsPerTick` | 4000 | Performance: blocks of the heat field updated per tick (how fast heat spreads) |

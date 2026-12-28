@@ -49,7 +49,7 @@ public final class WaterSystem {
                 level.setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());
                 return;
             }
-            if (!cold && s.is(Blocks.ICE) && SeasonClock.meltFactor(pos.getY()) > 0) { // lakes thaw from the valleys up
+            if (!cold && s.is(Blocks.ICE)) { // above freezing the ice goes (the colder heights stay frozen longer)
                 float chance = SunUtil.isSunlit(level, pos.above()) ? 0.3f : 0.06f;
                 if (r.nextFloat() < chance) level.setBlockAndUpdate(pos, ModBlocks.THIN_ICE.defaultBlockState()
                         .setValue(com.mcseasons.block.ThinIceBlock.AGE, 3));

@@ -45,9 +45,13 @@ public class SeasonsMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             WeatherController.tick(server);
             WorldSim.tick(server);
+            com.mcseasons.world.SnowReactor.runInternal(() -> com.mcseasons.world.StructuralStress.tick(server));
         });
         net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, be) -> {
-            if (level instanceof net.minecraft.server.level.ServerLevel sl) com.mcseasons.world.WaterSim.disturb(sl, pos);
+            if (level instanceof net.minecraft.server.level.ServerLevel sl) {
+                com.mcseasons.world.WaterSim.disturb(sl, pos);
+                com.mcseasons.world.StructuralStress.broken(sl, pos, state, player);
+            }
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
                 sender.sendPacket(WeatherController.payload()));
@@ -57,6 +61,7 @@ public class SeasonsMod implements ModInitializer {
             AvalancheManager.clear();
             com.mcseasons.world.Runoff.clear();
             com.mcseasons.world.Collapse.clear();
+            com.mcseasons.world.StructuralStress.clear();
             com.mcseasons.world.WaterSim.clear();
             StructureLoad.clear();
             com.mcseasons.world.SnowReactor.clear();
