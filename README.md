@@ -1,5 +1,7 @@
 # MC Seasons (Fabric 1.21.1)
 
+<img src="logo.png" alt="MC Seasons logo" width="128">
+
 Seasons with weather that changes the world: wind-blown leaves, snow that loads roofs and slides
 into avalanches, rivers that flood and dry up, ice that forms from the shore in, wildfires that run with the wind,
 and temperature: rooms that hold heat, roofs that melt from below, and heat that moves through blocks.
