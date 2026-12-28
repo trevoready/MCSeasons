@@ -25,8 +25,8 @@ import java.util.ArrayDeque;
  * Structural support. When something knocks out part of a building (wood rotting away, an
  * avalanche), the blocks around it are checked: every built block needs a load path down to
  * the ground. Going straight up a wall or pillar is free; every block of horizontal span costs
- * one, and each material only carries so much span (wood 6, logs 8, stone and brick 12,
- * rotten wood 2, glass 3). Whatever has no path any more falls. Spans only count with
+ * one, and each material only carries so much span (by default wood 6, logs 8, stone and brick 12,
+ * rotten wood 2, glass 3; see the span settings). Whatever has no path any more falls. Spans only count with
  * FULL_COLLAPSE; in the other modes only parts left with no support at all come down.
  */
 public final class Collapse {
@@ -130,7 +130,7 @@ public final class Collapse {
         return n;
     }
 
-    private static void fall(ServerLevel level, BlockPos p, BlockState s) {
+    static void fall(ServerLevel level, BlockPos p, BlockState s) {
         boolean awkward = level.getBlockEntity(p) != null || s.getBlock() instanceof BedBlock
                 || s.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF);
         if (awkward) {
@@ -168,12 +168,13 @@ public final class Collapse {
     }
 
     /** Horizontal span a block can carry from its nearest support. */
-    private static int span(BlockState s) {
-        if (s.is(ModBlocks.ROTTEN_WOOD)) return 2;
-        if (s.is(BlockTags.LOGS)) return 8;
-        if (s.is(SeasonTags.SNOW_FRAGILE)) return 3;
-        if (s.is(SeasonTags.ROTS) || s.is(SeasonTags.SNOW_WEAK)) return 6;
-        if (s.getBlock().getExplosionResistance() >= 6f) return 12;
-        return 6;
+    static int span(BlockState s) {
+        SeasonsConfig cfg = SeasonsConfig.get();
+        if (s.is(ModBlocks.ROTTEN_WOOD)) return Math.min(2, cfg.spanWood);
+        if (s.is(BlockTags.LOGS)) return cfg.spanLogs;
+        if (s.is(SeasonTags.SNOW_FRAGILE)) return cfg.spanFragile;
+        if (s.is(SeasonTags.ROTS) || s.is(SeasonTags.SNOW_WEAK)) return cfg.spanWood;
+        if (s.getBlock().getExplosionResistance() >= 6f) return cfg.spanStone;
+        return cfg.spanWood;
     }
 }

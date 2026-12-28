@@ -123,6 +123,28 @@ public final class SeasonsConfigScreen {
                 .setTooltip(t("Performance: how many runoff water particles move a block downhill each tick. Too few and streams run slowly."))
                 .setSaveConsumer(v -> c.runoffParcelsPerTick = v).build());
 
+        // --- Building ---
+        ConfigCategory build = b.getOrCreateCategory(t("Building"));
+        build.addEntry(bool(e, "Building stress", c.buildingStress, d.buildingStress,
+                "Overhangs and spans past what their material carries creak, shed dust and crack. Prop them up in time or the whole overhang falls.",
+                v -> c.buildingStress = v));
+        build.addEntry(bool(e, "Also in Creative", c.buildingStressInCreative, d.buildingStressInCreative,
+                "For testing builds: Creative players are normally exempt.", v -> c.buildingStressInCreative = v));
+        build.addEntry(e.startFloatField(t("Time to prop it up (seconds)"), c.stressGraceSeconds).setDefaultValue(d.stressGraceSeconds).setMin(3).setMax(600)
+                .setTooltip(t("For an overhang one block past its limit. Two blocks past holds half as long, and so on, down to 3 seconds."))
+                .setSaveConsumer(v -> c.stressGraceSeconds = v).build());
+        build.addEntry(e.startIntSlider(t("Wood span"), c.spanWood, 1, 64).setDefaultValue(d.spanWood)
+                .setTooltip(t("Blocks of horizontal span from the nearest pillar, wall or ground. Also planks, wool and other light blocks."))
+                .setSaveConsumer(v -> c.spanWood = v).build());
+        build.addEntry(e.startIntSlider(t("Log span"), c.spanLogs, 1, 64).setDefaultValue(d.spanLogs)
+                .setSaveConsumer(v -> c.spanLogs = v).build());
+        build.addEntry(e.startIntSlider(t("Stone span"), c.spanStone, 1, 64).setDefaultValue(d.spanStone)
+                .setTooltip(t("Stone, brick, deepslate, iron: anything with blast resistance 6 or more."))
+                .setSaveConsumer(v -> c.spanStone = v).build());
+        build.addEntry(e.startIntSlider(t("Glass span"), c.spanFragile, 1, 64).setDefaultValue(d.spanFragile)
+                .setTooltip(t("Glass and placed leaves."))
+                .setSaveConsumer(v -> c.spanFragile = v).build());
+
         // --- Wind & leaves ---
         ConfigCategory wind = b.getOrCreateCategory(t("Wind & Leaves"));
         wind.addEntry(bool(e, "Falling leaves", c.leaves, d.leaves, "Autumn leaves fall and pile up.", v -> c.leaves = v));
